@@ -27,10 +27,10 @@
 })();</script>
 <!-- publicacao-web: fim -->
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Dutos HVAC</title>
+<title>Dutos de ar</title>
 <!-- Plataforma comum (_plataforma-hvac): tokens, base, componentes e folha do memorial. O build embute tudo no HTML único. -->
 <style>
-/* ==== plataforma v0.8.0: css/base.css ==== */
+/* ==== plataforma v0.11.1: css/base.css ==== */
 /* ---- importado: fontes.css ---- */
 /* Fontes embutidas (gerado por _plataforma-hvac\codigo\ferramentas\gera_fontes.py; não editar à mão).
    Arquivos woff2 do Google Fonts, subconjunto latin, sem alteração; letras fora dele usam a fonte seguinte da lista.
@@ -160,6 +160,11 @@
   /* Cores que valem igual nos dois temas: véu das janelas, variação da faixa e a folha do memorial (papel branco). */
   --veu: rgba(10, 16, 16, .45); --faixa-delta: rgba(127, 127, 127, .3);
   --folha-fundo: #fff; --folha-tinta: #1b1b1b; --folha-tinta2: #555; --folha-linha: #d5d5d5;
+  /* Movimento (v0.11.0, tokens do IBM Carbon, lidos na fonte na E0 do hub): realce de barra e botão, saída e entrada de tela ou
+     janela (sobe --mov-desloc), símbolo que vai da barra ao topo. Sem mola e sem entrada escalonada; só opacity e transform;
+     sempre dentro de @media (prefers-reduced-motion: no-preference). */
+  --mov-realce: 110ms; --mov-saida: 150ms; --mov-entrada: 240ms; --mov-simbolo: 320ms; --mov-desloc: 8px;
+  --curva-entrada: cubic-bezier(0, 0, .38, .9); --curva-saida: cubic-bezier(.2, 0, 1, .9);
   color-scheme: light;
 }
 :root[data-tema="escuro"] {
@@ -213,7 +218,7 @@ kbd { font: 11px var(--fonte-dado); border: 1px solid var(--linha-forte); border
 .trilha a { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-radius: var(--raio); text-decoration: none; color: var(--tinta2); border: 1px solid transparent; }
 .trilha a:hover { background: var(--sup2); }
 /* o passo é uma sequência real: número em quadro de canto vivo, como a etapa de um carimbo (não em círculo) */
-.trilha .n { flex: none; width: 24px; height: 24px; border-radius: var(--raio); border: 1.5px solid var(--linha-forte); display: grid; place-items: center; font: 500 12px var(--fonte-dado); }
+.trilha .n { flex: none; width: 24px; height: 24px; border-radius: var(--raio); border: 1.5px solid var(--linha-forte); display: grid; place-items: center; font: 500 12px var(--fonte); font-variant-numeric: tabular-nums; }
 .trilha .t { display: block; font-weight: 600; font-size: 14px; line-height: 1.2; white-space: nowrap; }
 .trilha .s { display: block; font-size: 12px; color: var(--tinta3); white-space: nowrap; }
 .trilha a[aria-current="page"] { background: var(--prim-suave); color: var(--tinta); }
@@ -223,9 +228,19 @@ kbd { font: 11px var(--fonte-dado); border: 1px solid var(--linha-forte); border
 /* ---------- Estrutura da tela ---------- */
 main { max-width: 860px; margin: 0 auto; padding: 28px 16px 40px; }
 main.larga { max-width: 1040px; }
+/* v0.10.0 (K3 da auditoria de UX): na tela larga, duas larguras de conteúdo com a mesma margem esquerda: leitura (828 px) e grade
+   (main.larga, 1.308 px); o topo, a trilha e a faixa acompanham a grade. Antes: 828, 1.008 ou 1.307 px, centradas, e o título
+   saltava de x = 269 para x = 29 entre um passo e outro. Só na tela: o papel (impressao.css) fica como está. */
+@media screen and (min-width: 761px) {
+  main { --largura-conteudo: 828px; max-width: 1340px; padding-right: max(16px, calc(min(100%, 1340px) - 16px - var(--largura-conteudo))); }
+  main.larga { --largura-conteudo: 1308px; max-width: 1340px; }
+  .topo-linha, .trilha, .faixa-linha { max-width: 1340px; }
+  #tela .folha { margin-left: 0; }
+}
 .cabeca { margin-bottom: 20px; }
-/* linha de contexto ("Passo 1 de 4"): referência em fonte de dado, sem caixa alta espaçada */
-.cabeca .sobre { font: 500 12.5px var(--fonte-dado); color: var(--tinta2); margin-bottom: 6px; }
+/* linha de contexto ("Passo 1 de 4"): texto de apoio, sem caixa alta espaçada; v0.9.0 (U10, B2): sem fonte mono, que fica só
+   em fórmula, código e tecla */
+.cabeca .sobre { font: 500 13px var(--fonte); color: var(--tinta2); margin-bottom: 6px; }
 .cabeca p { color: var(--tinta2); margin-top: 6px; max-width: 62ch; }
 .cartao { background: var(--sup); border: 1px solid var(--linha); border-radius: var(--raio); padding: 18px; margin-bottom: 14px; }
 /* título de seção da folha: régua escura embaixo, como num memorial */
@@ -251,11 +266,14 @@ main.larga { max-width: 1040px; }
 .entrada:focus-within { border-color: var(--prim); box-shadow: 0 0 0 3px var(--prim-suave); }
 .entrada input, .entrada select { flex: 1; min-width: 0; border: 0; background: transparent; padding: 9px 11px; outline: none; font-size: 15px; }
 .entrada input.num { text-align: right; font-weight: 600; }
-.entrada .un { display: grid; place-items: center; padding: 0 10px; font: 13px var(--fonte-dado); color: var(--tinta3); background: var(--sup2); border-left: 1px solid var(--linha); white-space: nowrap; }
+.entrada .un { display: grid; place-items: center; padding: 0 10px; font: 13px var(--fonte); color: var(--tinta3); background: var(--sup2); border-left: 1px solid var(--linha); white-space: nowrap; }
 .entrada.fixo { background: var(--sup2); border-style: dashed; }
 .entrada.fixo input { color: var(--tinta2); }
-.campo.invalido .entrada { border-color: var(--erro); }
+/* v0.10.0 (K2): sem borda vermelha no campo recusado (o valor mostrado é o que vale); a mensagem fica na linha do selo */
 .estado { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; min-height: 22px; }
+.estado .msg.erro-campo { color: var(--erro); line-height: 1.35; }
+/* v0.10.0 (CT3): selo de fonte longo quebra a linha também no computador (antes passava da caixa do campo) */
+.estado .selo { white-space: normal; text-align: left; }
 /* selo de origem: etiqueta de canto vivo em tom suave (a cor diz a função, o texto sempre presente); não é pílula */
 .selo { display: inline-flex; align-items: center; gap: 4px; border: 0; border-radius: var(--raio); padding: 2px 7px; font-size: 12px; font-weight: 600; white-space: nowrap; }
 .selo.norma { background: var(--norma-f); color: var(--norma-t); }
@@ -263,6 +281,9 @@ main.larga { max-width: 1040px; }
 .selo.calc { background: var(--calc-f); color: var(--calc-t); }
 .selo.demo { background: var(--demo-f); color: var(--demo-t); }
 .selo.mantido { background: var(--prim-suave); color: var(--prim); }
+/* v0.9.0 (C2): "CONFERIR" numa cor só em todos os apps: âmbar do alerta, com contorno e sem fundo, em minúscula como os outros
+   selos (o texto fica "CONFERIR" no código e no memorial; a folha desfaz a minúscula em impressao.css) */
+.selo.conferir { background: none; color: var(--alerta); box-shadow: inset 0 0 0 1px var(--alerta); text-transform: lowercase; }
 button.selo:hover { filter: brightness(.95); text-decoration: underline; }
 .voltar { border: 0; background: none; color: var(--tinta2); font-size: 12px; padding: 2px 4px; text-decoration: underline; }
 .msg { font-size: 12.5px; color: var(--alerta); }
@@ -279,7 +300,7 @@ button.selo:hover { filter: brightness(.95); text-decoration: underline; }
 .bloco { background: var(--sup); border: 1px solid var(--linha); border-radius: var(--raio); margin-bottom: 10px; }
 .bloco-cab { width: 100%; display: grid; grid-template-columns: 30px 1fr auto 18px; gap: 12px; align-items: center; padding: 14px 16px; background: none; border: 0; text-align: left; border-radius: var(--raio); }
 .bloco-cab:hover { background: var(--sup2); }
-.bloco-cab .n { width: 28px; height: 28px; border-radius: var(--raio); border: 1.5px solid var(--prim); color: var(--prim); display: grid; place-items: center; font: 500 13px var(--fonte-dado); }
+.bloco-cab .n { width: 28px; height: 28px; border-radius: var(--raio); border: 1.5px solid var(--prim); color: var(--prim); display: grid; place-items: center; font: 500 13px var(--fonte); font-variant-numeric: tabular-nums; }
 .bloco-cab .tit { font-weight: 600; font-size: 16px; display: block; }
 .bloco-cab .frase { color: var(--tinta2); font-size: 14px; display: block; }
 .bloco-cab .carga { text-align: right; font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums; }
@@ -306,14 +327,23 @@ details.mais > .grade { margin-top: 12px; }
 .tabela-rolo { overflow-x: auto; }
 table { border-collapse: collapse; width: 100%; font-size: 14px; }
 th, td { padding: 8px 10px; border-bottom: 1px solid var(--linha); text-align: left; vertical-align: top; }
-/* cabeçalho de tabela: o único lugar (com o carimbo) em que a caixa alta é permitida, em fonte estreita */
-th { font-family: var(--fonte-rotulo); font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: var(--tinta2); font-weight: 600; white-space: nowrap; border-bottom-color: var(--linha-forte); }
+/* cabeçalho de tabela em fonte estreita; v0.10.0 (K5): sem caixa alta ("(KJ/KG)", "(PA)"), unidade na 2.ª linha (span.un-th,
+   posto pela casca) */
+th { font-family: var(--fonte-rotulo); font-size: 13px; color: var(--tinta2); font-weight: 600; white-space: nowrap; border-bottom-color: var(--linha-forte); }
+th .un-th { display: block; font-weight: 500; color: var(--tinta3); }
 td.num, th.num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
 tr.total td { font-weight: 600; border-top: 2px solid var(--linha-forte); }
 tr.clicavel { cursor: pointer; }
 tr.clicavel:hover td { background: var(--sup2); }
 .x { border: 0; background: none; color: var(--tinta3); font-size: 18px; padding: 6px; border-radius: var(--raio-toque); }
 .x:hover { color: var(--erro); background: var(--sup2); }
+/* v0.10.0 (K6): ação destrutiva no fim da linha, separada das outras, em texto vermelho-erro com o nome do objeto
+   ("Excluir a rede AR-1"); a confirmação de cada app fica como está */
+.excluir, .botao.excluir, button.mini.excluir { color: var(--erro); background: none; border-color: transparent; }
+.botao.excluir:hover, button.mini.excluir:hover { border-color: var(--erro); color: var(--erro); text-decoration: underline; }
+.acoes > .excluir, .amb-acoes > .excluir, td.acoes > .excluir { margin-left: auto; }
+.acoes > .excluir { padding-left: 14px; padding-right: 14px; }
+.nota-calc { display: flex; align-items: center; gap: 8px; margin-top: 10px; }
 
 /* ---------- Número em destaque, indicadores, barras, cartões e lista de pendências ---------- */
 .heroi-res { display: grid; grid-template-columns: auto 1fr; gap: 28px; align-items: center; }
@@ -341,12 +371,14 @@ button.kpi-c:hover { border-color: var(--prim); }
 .pend li:last-child { border-bottom: 0; }
 
 /* ---------- Faixa de resultado ---------- */
-.faixa { position: fixed; left: 0; right: 0; bottom: 0; z-index: 15; background: var(--tinta); color: var(--fundo); }
+/* v0.9.0 (U9, amostra A): papel com régua escura em cima, como o pé de uma folha de dados (antes, barra quase preta, a maior
+   massa da tela); número em tinta e a ação cheia em verde-petróleo */
+.faixa { position: fixed; left: 0; right: 0; bottom: 0; z-index: 15; background: var(--sup); color: var(--tinta); border-top: 1px solid var(--tinta); }
 .faixa-linha { max-width: 1040px; margin: 0 auto; padding: 10px 16px; display: flex; align-items: center; gap: 22px; flex-wrap: wrap; }
-.faixa .item span { display: block; font-size: 11.5px; opacity: .75; }
+.faixa .item span { display: block; font-size: 11.5px; color: var(--tinta2); }
 .faixa .item b { font-size: 18px; font-weight: 600; font-variant-numeric: tabular-nums; }
-.faixa .delta { font-size: 13px; border-radius: var(--raio); padding: 3px 8px; background: var(--faixa-delta); font-variant-numeric: tabular-nums; }
-.faixa a { margin-left: auto; color: inherit; font-weight: 600; text-decoration: none; border: 1px solid currentColor; border-radius: var(--raio-toque); padding: 7px 12px; }
+.faixa .delta { font-size: 13px; border-radius: var(--raio); padding: 3px 8px; background: var(--sup2); color: var(--tinta); font-variant-numeric: tabular-nums; }
+.faixa a { margin-left: auto; background: var(--prim); color: var(--prim-tinta); font-weight: 600; text-decoration: none; border: 1px solid var(--prim); border-radius: var(--raio-toque); padding: 7px 12px; }
 
 /* ---------- Gaveta, paleta e janela ---------- */
 .veu { position: fixed; inset: 0; background: var(--veu); z-index: 40; }
@@ -361,6 +393,16 @@ button.kpi-c:hover { border-color: var(--prim); }
 .passo .fo { font-size: 12.5px; color: var(--tinta3); margin-top: 4px; }
 .janela { position: fixed; top: 12vh; left: 50%; transform: translateX(-50%); width: min(640px, calc(100vw - 24px)); max-height: 76vh; overflow: auto; background: var(--sup); z-index: 41; border-radius: var(--raio-toque); box-shadow: var(--sombra); padding: 16px; }
 .janela h2 { margin-bottom: 10px; }
+/* v0.11.0: a janela "Há dados novos" (troca no hub) sobe 8 px e aparece na primeira vez que é desenhada; no celular, onde a janela
+   é folha que sobe e não tem o translateX, a animação é a janela-sobe. Fora do hub nenhuma janela tem a classe "entra". */
+@keyframes janela-entra { from { opacity: 0; transform: translate(-50%, var(--mov-desloc)); } to { opacity: 1; transform: translate(-50%, 0); } }
+@keyframes janela-sobe { from { opacity: 0; transform: translateY(var(--mov-desloc)); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: no-preference) {
+  .janela.entra { animation: janela-entra var(--mov-entrada) var(--curva-entrada) both; }
+}
+@media screen and (max-width: 760px) and (prefers-reduced-motion: no-preference) {
+  .janela.entra { animation-name: janela-sobe; }
+}
 .paleta input { width: 100%; border: 1px solid var(--linha-forte); border-radius: var(--raio); padding: 10px 12px; background: var(--sup); font-size: 16px; }
 .paleta ul { list-style: none; margin: 10px 0 0; padding: 0; }
 .paleta li button { width: 100%; text-align: left; border: 0; background: none; padding: 9px 10px; border-radius: var(--raio); display: flex; justify-content: space-between; gap: 10px; }
@@ -403,8 +445,7 @@ button.kpi-c:hover { border-color: var(--prim); }
   .so-computador { display: none !important; }
 
   /* página e área segura (entalhe do iPhone, barra de gestos; o app põe viewport-fit=cover no index.html) (C11) */
-  body { padding-bottom: calc(72px + env(safe-area-inset-bottom)); }
-  body:has(#faixa.faixa) { padding-bottom: calc(124px + env(safe-area-inset-bottom)); }
+  body { padding-bottom: calc(76px + env(safe-area-inset-bottom)); }
   main { padding: 16px max(16px, env(safe-area-inset-right)) 24px max(16px, env(safe-area-inset-left)); }
   .cartao { padding: 14px; }
   button, a, input, select, textarea, summary, label { touch-action: manipulation; }   /* sem o atraso do toque duplo (C16) */
@@ -415,47 +456,46 @@ button.kpi-c:hover { border-color: var(--prim); }
   .marca { min-width: 0; min-height: 44px; }
   .marca span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
   .marca small { display: none; }
+  .topo-linha > #b-apps { display: none; }   /* v0.11.0: no celular, "Todos os apps" fica no Menu */
   .topo-acoes > :not(.cel-menu) { display: none; }
   .cel-menu { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; min-width: 44px; border-color: var(--linha); font-weight: 600; color: var(--tinta); }
   .topo .trilha { display: none; }
   .cel-lista-menu { display: grid; gap: 8px; }   /* Menu (C2) */
   .cel-lista-menu .botao { justify-content: flex-start; width: 100%; }
 
-  /* barra de passos embaixo: passo anterior, passo atual (abre a lista dos passos) e próximo (C3) */
-  .cel-passos { display: grid; grid-template-columns: 64px minmax(0, 1fr) 64px; position: fixed; left: 0; right: 0; bottom: 0; z-index: 16;
-    background: var(--sup); border-top: 1px solid var(--linha); padding: 0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
-  .cel-passos > * { min-height: 56px; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-decoration: none;
-    color: var(--prim); background: none; border: 0; padding: 4px 2px; font-size: 22px; line-height: 1; }
-  .cel-passos small { font-size: 11px; color: var(--tinta3); margin-top: 2px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .cel-passos .vazio { visibility: hidden; }
-  .cel-passos .atual { color: var(--tinta); font-size: 15px; border-left: 1px solid var(--linha); border-right: 1px solid var(--linha); }
-  .cel-passos .atual small { margin: 0; }
-  .cel-passos .atual b { font-weight: 650; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
-  .cel-passos .atual .pend { color: var(--alerta); }
+  /* v0.10.0 (K1): uma barra só embaixo (≈ 60 px): os dois números do app (ou o passo atual) à esquerda e o botão do passo seguinte
+     à direita; a faixa de resultado não aparece no celular (os números dela estão nesta barra); a lista dos passos abre pelo Menu */
+  .cel-passos { display: flex; align-items: center; gap: 12px; position: fixed; left: 0; right: 0; bottom: 0; z-index: 16; min-height: 60px;
+    background: var(--sup); border-top: 1px solid var(--tinta);
+    padding: 6px max(12px, env(safe-area-inset-right)) calc(6px + env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left)); }
+  .cel-res { flex: 1 1 auto; min-width: 0; display: flex; gap: 14px; align-items: center; }
+  .cel-res .item { min-width: 0; }
+  .cel-res .item span { display: block; font-size: 11px; color: var(--tinta2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .cel-res .item b { display: block; font-size: 15px; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .cel-prox { flex: none; display: inline-flex; align-items: center; min-height: 44px; padding: 6px 12px; background: var(--prim); color: var(--prim-tinta);
+    border: 1px solid var(--prim); border-radius: var(--raio-toque); font-weight: 600; font-size: 14px; text-decoration: none; white-space: nowrap; max-width: 52%; overflow: hidden; text-overflow: ellipsis; }
+  .cel-passos .delta { position: absolute; right: 12px; top: -38px; font-size: 13px; border-radius: var(--raio); padding: 3px 8px; background: var(--sup);
+    color: var(--tinta); border: 1px solid var(--linha-forte); box-shadow: var(--sombra); font-variant-numeric: tabular-nums; }
+  #faixa.faixa { display: none; }
   .cel-trilha { flex-direction: column; max-width: none; padding: 0; gap: 4px; overflow: visible; }   /* lista dos passos, na janela */
   .cel-trilha li { flex: none; }
   .cel-trilha a { min-height: 52px; }
   .cel-trilha .s { display: block; white-space: normal; }
 
-  /* faixa de resultado: uma linha, logo acima da barra de passos; a variação vira um balão acima dela (C4) */
-  .faixa { bottom: calc(57px + env(safe-area-inset-bottom)); }
-  .faixa-linha { position: relative; padding: 6px 12px; gap: 12px; flex-wrap: nowrap; }
-  .faixa .item { min-width: 0; }
-  .faixa .item span { font-size: 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .faixa .item b { font-size: 15px; white-space: nowrap; }
-  .faixa .delta { position: absolute; right: 12px; top: -34px; background: var(--tinta); box-shadow: var(--sombra); }
-  .faixa a { display: inline-flex; align-items: center; padding: 6px 10px; font-size: 13px; white-space: nowrap; }
   /* com um campo em edição (teclado aberto), a barra de passos e a faixa somem (C15) */
   body.cel-digitando .cel-passos, body.cel-digitando .faixa { display: none; }
 
   /* campos: letra de 16 px (abaixo disso o iPhone amplia a tela ao tocar) e 44 px de altura; o campo ocupa a largura (C5) */
-  input:not([type=checkbox]):not([type=radio]):not([type=file]):not([type=range]), select, textarea { font-size: 16px; }
+  /* v0.9.0 (C5): !important porque `.entrada select` (15 px, acima) e o CSS dos apps (13,5 px na ventilação) passavam por cima */
+  input:not([type=checkbox]):not([type=radio]):not([type=file]):not([type=range]), select, textarea { font-size: 16px !important; }
   .entrada input, .entrada select { min-height: 44px; }
   .grade:not(.g2) > .campo { max-width: none; }
   /* grade só de números (digitados ou calculados): duas colunas; com texto, lista ou segmentado, uma (C6) */
   .grade:has(> .campo):not(:has(input[data-tipo="txt"], select, textarea, .seg)) { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 10px; }
   .valor-calc { max-width: 100%; flex-wrap: wrap; }
-  .estado .selo { white-space: normal; }
+  /* v0.10.0 (K7): link solto no texto (passos do Início, "Abrir" de um aviso) com 44 px de área de toque, só pelo padding vertical,
+     que não muda a linha; a margem negativa devolve o padding dos lados */
+  #tela p a:not(.botao), #tela .pend a:not(.botao), #tela .aviso a:not(.botao), #tela .avisos a:not(.botao) { padding: 13px 4px; margin: 0 -4px; }
 
   /* alvos de toque de 44 px; selo e "voltar ao padrão" mantêm o desenho e a área de toque cresce para fora (C7) */
   .botao, .seg button, .valor-calc, .faixa a, .paleta li button { min-height: 44px; }
@@ -490,6 +530,18 @@ button.kpi-c:hover { border-color: var(--prim); }
   table.empilha td.largo, table.empilha td[colspan] { grid-column: 1 / -1; }
   table.empilha tr:has(> td[colspan]) { display: block; }
 
+  /* v0.9.0 (C1, U29): a casca empilha sozinha a tabela que não cabe (table.empilha.cel-auto, rótulos tirados do cabeçalho);
+     a 1.ª coluna é o título do cartão, com o rótulo na mesma linha; a linha de total fica com a régua forte e sem rótulo */
+  #tela table.empilha.cel-auto td:first-child { grid-column: 1 / -1; font-weight: 600; position: static; background: none; box-shadow: none; }
+  #tela table.empilha.cel-auto td:first-child[data-rotulo]::before { display: inline; margin-right: 6px; }
+  #tela table.empilha.cel-auto tr.total { border: 2px solid var(--linha-forte); }
+  #tela table.empilha.cel-auto tr.total td:first-child::before { content: none; }
+  /* tabela sem cabeçalho (pares rótulo/valor): uma linha por par, o valor à direita, quebrando a linha se precisar */
+  #tela table.cel-pares, #tela table.cel-pares tbody { display: block; width: 100%; min-width: 0 !important; }
+  #tela table.cel-pares tr { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 12px; padding: 8px 0; border-bottom: 1px solid var(--linha); }
+  #tela table.cel-pares td, #tela table.cel-pares th { display: block; min-width: 0; padding: 0; border: 0; white-space: normal; position: static; background: none; box-shadow: none; }
+  #tela table.cel-pares td:last-child:not(:first-child) { margin-left: auto; text-align: right; font-weight: 600; }
+
   /* lista de cartões (C.cartoes): um cartão por linha; tocar abre a tela da linha (C17) */
   .cel-cartoes { display: block; list-style: none; margin: 12px 0 0; padding: 0; }
   .cel-cartao { display: grid; grid-template-columns: minmax(0, 1fr) 20px; gap: 4px 8px; align-items: center; min-height: 64px; padding: 10px 12px; margin-bottom: 8px;
@@ -514,14 +566,14 @@ button.kpi-c:hover { border-color: var(--prim); }
 
   /* dica por toque: o "title" que o computador mostra ao passar o mouse; tocar mostra o texto num balão por 5 s (C10) */
   #tela [title]:not(a, button, input, select, textarea, label, [data-acao]) { text-decoration: underline dotted; text-underline-offset: 3px; cursor: help; }
-  .cel-dica { display: block; position: fixed; left: 12px; right: 12px; z-index: 50; bottom: calc(132px + env(safe-area-inset-bottom));
+  .cel-dica { display: block; position: fixed; left: 12px; right: 12px; z-index: 50; bottom: calc(76px + env(safe-area-inset-bottom));
     padding: 12px 14px; border-radius: var(--raio-toque); background: var(--tinta); color: var(--fundo); font-size: 14px; box-shadow: var(--sombra); }
   .cel-dica[hidden] { display: none; }
 }
 
 </style>
 <style>
-/* ==== plataforma v0.8.0: css/impressao.css ==== */
+/* ==== plataforma v0.11.1: css/impressao.css ==== */
 /* Plataforma HVAC: memorial em formato de folha e regras de impressão (o PDF sai pela impressão do navegador). */
 /* v0.5.0: a folha é papel e não flutua (sem sombra, só a borda); dentro dela ficam as fontes e os pesos da v0.4.1, para o PDF
    sair igual (a tela troca para IBM Plex; o memorial muda de fonte só numa etapa própria, com o Francisco) */
@@ -538,17 +590,28 @@ button.kpi-c:hover { border-color: var(--prim); }
 .folha table { font-size: 12.5px; }
 .folha th { color: var(--folha-tinta2); }
 .folha th, .folha td { border-bottom: 1px solid var(--folha-linha); padding: 5px 7px; }
-.folha .cab-f { display: grid; grid-template-columns: 1fr auto; gap: 16px; border-bottom: 2px solid var(--folha-tinta); padding-bottom: 12px; margin-bottom: 6px; }
-.folha .cab-f div:last-child { text-align: right; font-size: 12.5px; }
+.folha .cab-f { border-bottom: 2px solid var(--folha-tinta); padding-bottom: 12px; margin-bottom: 6px; }
+/* v0.10.1: carimbo do cabeçalho, grade de 3 células com borda de 0,5 pt; célula a mais (data, versão) na linha seguinte */
+.folha .carimbo { display: grid; grid-template-columns: repeat(3, 1fr); margin-top: 10px; border-top: .5pt solid var(--folha-linha); border-left: .5pt solid var(--folha-linha); font-size: 12.5px; }
+.folha .carimbo > div { border-right: .5pt solid var(--folha-linha); border-bottom: .5pt solid var(--folha-linha); padding: 3px 8px 4px; min-height: 2.6em; overflow-wrap: anywhere; }
+.folha .carimbo > div:last-child:nth-child(3n+2) { grid-column: span 2; }
+.folha .carimbo > div:last-child:nth-child(3n+1) { grid-column: span 3; }
+.folha .carimbo .rot { display: block; font-size: 9.5px; color: var(--folha-tinta2); }
 .folha table.passos-t { table-layout: fixed; }
 .folha table.passos-t th:nth-child(1) { width: 24%; }
 .folha table.passos-t th:nth-child(2) { width: 32%; }
 .folha table.passos-t th:nth-child(3) { width: 13%; }
 .folha table.passos-t td { overflow-wrap: anywhere; }
+/* 0.11.1 (E4 do Hub HVAC): o resultado dos passos quebra linha. O td.num do base.css não quebra (nowrap), e um resultado longo
+   passava da tabela e da página; o navegador encolhia a folha inteira (Carga, 868 px num papel de 816; Ventilação, 4 px) e, no
+   "Gerar memoriais" do hub, também os apps seguintes. Veio da Carga 0.13.1. */
+.folha table.passos-t td.num { white-space: normal; }
 .folha .nota { font-size: 12px; color: var(--folha-tinta2); margin-top: 8px; }
 .folha .f { font-family: "Cascadia Mono", Consolas, monospace; font-size: 11.5px; }
 /* v0.6.1 (Francisco, 2026-11-17): na folha não há retângulo colorido; o selo vira texto corrido, na tinta do papel */
 .folha .selo, .folha .selo-f { display: inline; background: none; border: 0; border-radius: 0; padding: 0; color: var(--folha-tinta); font: inherit; white-space: normal; }
+/* v0.9.0: o selo "conferir" da tela (contorno, minúscula) não entra na folha: no memorial segue "CONFERIR" em texto corrido */
+.folha .selo.conferir { box-shadow: none; text-transform: none; }
 /* Tabelas largas cabem na folha */
 .folha table { width: 100%; font-size: 11.5px; }
 .folha th { white-space: normal; letter-spacing: 0; text-transform: none; font-size: 11px; }
@@ -583,23 +646,18 @@ button.kpi-c:hover { border-color: var(--prim); }
 <style>
 /* ==== css/app.css ==== */
 /* Redes HVAC: estilos próprios do app. As cores da plataforma vêm das variáveis dela (base.css); aqui ficam só as dos dois
-   selos do app (CONFERIR e premissa), nos dois temas, e o que é da tabela editável e das telas da rede. */
+   selos do app (premissa; o CONFERIR é da plataforma desde a 0.9.0), nos dois temas, e o que é da tabela editável e das telas da rede. */
 :root {
-  --conf-f: #f6dcd6; --conf-t: #8a2a1c;
   --prem-f: #dde6f2; --prem-t: #2c4a73;
 }
 :root[data-tema="escuro"] {
-  --conf-f: #4a2420; --conf-t: #ffb4a8;
   --prem-f: #22324a; --prem-t: #b9d0f0;
 }
 
 /* selos do app: o texto está sempre escrito no selo (a cor é só reforço) */
-.selo.conferir { background: var(--conf-f); color: var(--conf-t); }
 .selo.premissa { background: var(--prem-f); color: var(--prem-t); }
 
 /* a tela da rede e a do trecho usam a largura da janela (a tabela rola na horizontal se ainda assim não couber) */
-main:has(.rede) { max-width: 1340px; }
-main:has(#tab-dutos) { max-width: 1480px; }
 
 .em-uso { font-size: 12.5px; }
 .nota-tab { font-size: 13.5px; color: var(--tinta2); margin-top: 12px; }
@@ -651,6 +709,18 @@ table.leitura td.centro { text-align: center; }
 .mini[disabled] { opacity: .35; }
 .mini.alterna[aria-pressed="true"] { background: var(--prim); border-color: var(--prim); color: var(--prim-tinta); }
 
+/* etapa 2 da auditoria de UX (0.12.2): grade de trechos compacta (DD2), texto longo termina em "…" (DD4) e menu "⋯" da linha (DD3).
+   Só na grade de trechos; a letra continua a da .tab-edit. A grade só aparece no computador (no celular é cartão). */
+#tab-dutos td { padding: 3px 2px; }
+#tab-dutos input { padding: 4px; text-overflow: ellipsis; }
+#tab-dutos select { padding: 4px 1px; }
+.acoes-linha .mini.mais { padding: 3px 6px; font-size: 14px; line-height: 1; }
+.menu-linha { position: fixed; top: 0; left: 0; z-index: 30; min-width: 168px; padding: 4px; background: var(--sup); border: 1px solid var(--linha-forte); border-radius: var(--raio); box-shadow: var(--sombra); text-align: left; white-space: nowrap; }
+.menu-linha button { display: block; width: 100%; border: 0; border-radius: var(--raio); background: none; color: var(--tinta); font: inherit; font-size: 13px; text-align: left; padding: 7px 10px; cursor: pointer; }
+.menu-linha button:hover:not([disabled]), .menu-linha button:focus-visible { background: var(--sup2); }
+.menu-linha button.perigo { color: var(--erro); }
+.menu-linha button[disabled] { opacity: .4; cursor: default; }
+
 /* situação do trecho e avisos na linha */
 .sit { display: inline-block; font-size: 12.5px; font-weight: 700; }
 .sit.ok { color: var(--ok); }
@@ -687,7 +757,7 @@ table.leitura tr.atual td { background: var(--sup2); }
 [data-g="ventilador"] p.fraco + p.fraco, [data-g="vazamento-ar"] p.fraco + p.fraco { margin-top: 8px; }
 
 /* Memorial: folha em paisagem (A4 deitado). A largura da tela acompanha a do papel. */
-main:has(.folha.paisagem) { max-width: 1240px; }
+/* K3 (etapa 5 da auditoria de UX): a largura da tela é a da grade da plataforma (main.larga, 1.308 px) */
 .folha.paisagem { max-width: 1123px; padding: 38px 40px; }
 /* margem zero: sem cabeçalho e rodapé do navegador (plataforma 0.6.1); a margem de 11 mm é o recuo da folha, no @media print */
 @page { size: A4 landscape; margin: 0; }
@@ -763,6 +833,8 @@ main:has(.folha.paisagem) { max-width: 1240px; }
   details.emitir-grupo > summary h3 { margin: 0; }
   details.emitir-grupo > summary::after { content: "▾"; color: var(--tinta3); font-size: 18px; padding-left: 8px; }
   details.emitir-grupo[open] > summary::after { content: "▴"; }
+  /* L2 (E4 do Hub, 10/12/2026): o link "Referências" do Início com área de toque de 44 px de altura */
+  a[data-g="atalho-referencias"] { display: inline-flex; align-items: center; min-height: 44px; }
 }
 @media print {
   /* a margem do papel branca no tema escuro vem de impressao.css da plataforma (v0.3.0) */
@@ -778,6 +850,17 @@ main:has(.folha.paisagem) { max-width: 1240px; }
   .folha .parte-f.quebra { margin-top: 0; }
 }
 
+/* ---------- etapa 5 da auditoria de UX (DD4, DD6) ---------- */
+/* DD4: rótulo que abre a ajuda do campo (Dados da rede); Equipamento existente recolhível */
+.rot-ajuda { border: 0; background: none; padding: 0; font: inherit; color: inherit; text-align: left; cursor: pointer; text-decoration: underline dotted; text-underline-offset: 3px; }
+.rot-ajuda[aria-expanded="true"] { text-decoration-style: solid; }
+details.mais-equip > summary { cursor: pointer; list-style: none; }
+details.mais-equip > summary::-webkit-details-marker { display: none; }
+details.mais-equip > summary h3 { display: inline; color: var(--prim); }
+details.mais-equip > summary::after { content: " ›"; color: var(--prim); font-weight: 600; }
+details.mais-equip[open] > summary { margin-bottom: 10px; }
+/* DD6: menu ⋯ da rede, o mesmo da linha */
+.mais-rede .botao.mais { min-width: 44px; justify-content: center; font-size: 18px; line-height: 1; }
 </style>
 <style>
 /* ==== css/referencias.css ==== */
@@ -807,7 +890,7 @@ main:has(.folha.paisagem) { max-width: 1240px; }
 <body>
 <!-- Plataforma: página (topo, trilha, área da tela, faixa), namespace e formatação -->
 <script>
-/* ==== plataforma v0.8.0: js/interface/pagina.js ==== */
+/* ==== plataforma v0.11.1: js/interface/pagina.js ==== */
 /* Plataforma HVAC. Página comum: topo (marca, modo aprendizado, tema, comandos), trilha, área da tela, faixa de resultado,
    camada sobre a tela, campo de arquivo e captura de erro de JavaScript. Desde a v0.4.0, também o botão Menu, a barra de
    passos e o balão de dica do celular: nascem ocultos (base.css) e só aparecem em tela estreita.
@@ -816,7 +899,7 @@ main:has(.folha.paisagem) { max-width: 1240px; }
 window.HVAC = window.HVAC || {};
 (function (H) {
   'use strict';
-  H.plataforma = { versao: '0.8.0' };   // o build do app grava aqui a versão de _plataforma-hvac\codigo\VERSAO.txt
+  H.plataforma = { versao: '0.11.1' };   // o build do app grava aqui a versão de _plataforma-hvac\codigo\VERSAO.txt
 
   /* Erro de JavaScript fica visível na página (e aparece no teste automático) */
   window.onerror = function (msg, arq, linha) {
@@ -853,12 +936,12 @@ window.HVAC = window.HVAC || {};
 
 </script>
 <script>
-/* ==== plataforma v0.8.0: js/nucleo.js ==== */
+/* ==== plataforma v0.11.1: js/nucleo.js ==== */
 /* Namespace único do app. Módulos: dados (tabelas), util, motor (cálculo, sem DOM), ui (tela). */
 window.HVAC = window.HVAC || {};
 (function (H) {
   'use strict';
-  H.versao = '0.12.0';
+  H.versao = '0.14.2';
   H.dados = H.dados || {};
   H.util = H.util || {};
   H.motor = H.motor || {};
@@ -867,7 +950,7 @@ window.HVAC = window.HVAC || {};
 
 </script>
 <script>
-/* ==== plataforma v0.8.0: js/util/formatacao.js ==== */
+/* ==== plataforma v0.11.1: js/util/formatacao.js ==== */
 /* Formatação numérica (padrão brasileiro: vírgula decimal) e utilidades de texto. */
 (function (H) {
   'use strict';
@@ -2445,14 +2528,17 @@ window.HVAC = window.HVAC || {};
       data: { t: 'txt', p: '', rotulo: 'Data', dica: 'dd/mm/aaaa' }
     },
 
-    // ---------------- cadastro de unidades (fancoil, built-in, self): o calor sensível é o total que as bocas da rede de ar dividem
+    // ---------------- cadastro de unidades (fancoil, built-in, self-contained): o calor sensível é o total que as bocas da rede de ar dividem
     unidade: {
       id: { t: 'txt', p: '', apara: true, rotulo: 'ID' },
       descricao: { t: 'txt', p: '', rotulo: 'Descrição' },
       calorSensivelW: { t: 'num', p: null, nulo: true, pos: true, max: 1e8, rotulo: 'Calor sensível', un: 'W', casas: 0 },
       origemArquivo: { t: 'txt', p: '', rotulo: 'Origem: arquivo da carga térmica' },
       origemItem: { t: 'txt', p: '', rotulo: 'Origem: item do arquivo' },
-      origemData: { t: 'txt', p: '', rotulo: 'Origem: data da importação' }
+      origemData: { t: 'txt', p: '', rotulo: 'Origem: data da importação' },
+      // N2 (E2 do Hub HVAC): insuflamento da carga térmica, só para conferência (não entra no motor nem no memorial)
+      insuflamentoCTM3h: { t: 'num', p: null, nulo: true, min: 0, max: 1e7, rotulo: 'Insuflamento na carga térmica (conferência)', un: 'm³/h', casas: 0 },
+      insuflamentoCTQuando: { t: 'txt', p: '', rotulo: 'Insuflamento na carga térmica: quando ocorre' }
     },
 
     // ---------------- dutos de ar: bloco "ar" (premissas, método e critérios) ----------------
@@ -2820,6 +2906,8 @@ window.HVAC = window.HVAC || {};
   var NOME_LISTA_AR = { trechos: 'Trecho de ar', singularidades: 'Conexão de duto', componentes: 'Componente' };
   // critérios dos dutos que entraram depois do formato 2 do redes (v0.5.0): ausentes no arquivo, adotam o padrão sem linha no relatório
   var CALADOS_AR = ['tolVazaoEquip', 'rhoCat'];
+  // N2 (E2 do Hub HVAC, 0.13.0): insuflamento da carga térmica na unidade, só para conferência; ausente = vazio, sem linha
+  var CALADOS_UNIDADE = ['insuflamentoCTM3h', 'insuflamentoCTQuando'];
 
   function objeto(v) { return !!v && typeof v === 'object' && !Array.isArray(v); }
   function tem(o, k) { return Object.prototype.hasOwnProperty.call(o, k); }
@@ -2900,7 +2988,8 @@ window.HVAC = window.HVAC || {};
   }
 
   // Uma lista de linhas (unidades; trechos, singularidades e componentes de uma rede de ar)
-  function lista(defs, origem, rot, chaveId, onde, nome, rel) {
+  // calados: chaves da linha que, ausentes, adotam o padrão sem linha no relatório (campo novo de uma versão posterior)
+  function lista(defs, origem, rot, chaveId, onde, nome, rel, calados) {
     var out = [];
     if (!Array.isArray(origem)) {
       rel.push({ onde: onde, campo: 'lista "' + nome + '"', nivel: origem === undefined ? 'info' : 'substituido', valorArquivo: mostra(origem), valorAdotado: 'lista vazia',
@@ -2913,7 +3002,7 @@ window.HVAC = window.HVAC || {};
         rel.push({ onde: r, campo: 'linha', nivel: 'substituido', valorArquivo: mostra(linha), valorAdotado: '(retirada)', motivo: 'Linha que não é um objeto: retirada.' });
         return;
       }
-      out.push(grupo(defs, linha, r, rel));
+      out.push(grupo(defs, linha, r, rel, { calados: calados || [] }));
     });
     return out;
   }
@@ -2985,7 +3074,7 @@ window.HVAC = window.HVAC || {};
       rel.push({ onde: 'Água gelada', campo: 'rede de água gelada', nivel: 'substituido',
                  valorArquivo: nT + (nT === 1 ? ' trecho, ' : ' trechos, ') + nC + (nC === 1 ? ' conexão e ' : ' conexões e ') + nE + (nE === 1 ? ' equipamento' : ' equipamentos'), valorAdotado: 'descartada',
                  // T6 da E4
-                 motivo: 'O app Dutos HVAC Web só tem os dutos de ar: a rede de água gelada e os dados dela (sistema, fluido, critérios e bomba) foram descartados e não voltam ao salvar. Para usar a água gelada, abra o mesmo arquivo no app Água Gelada HVAC.' });
+                 motivo: 'O app Dutos de ar só tem os dutos de ar: a rede de água gelada e os dados dela (sistema, fluido, critérios e bomba) foram descartados e não voltam ao salvar. Para usar a água gelada, abra o mesmo arquivo no app Água gelada.' });
     }
   }
   // Unidades de um arquivo do redes-hvac-web: o calor total (da água gelada) sai do cadastro (U1), com uma linha só no relatório
@@ -3009,11 +3098,11 @@ window.HVAC = window.HVAC || {};
     try {
       if (!objeto(obj)) { return nao('O arquivo não contém um projeto.'); }
       // T9 da E4
-      if (obj.formato === FORMATO_AGUA) { return nao('Este arquivo é do app Água Gelada HVAC: abra-o lá.'); }
+      if (obj.formato === FORMATO_AGUA) { return nao('Este arquivo é do app Água gelada: abra-o lá.'); }
       var redes = obj.formato === FORMATO_REDES;
       if (obj.formato !== FORMATO && !redes) {
         // T8 da E4
-        return nao('O arquivo não é um projeto do app Dutos HVAC: o formato é "' + mostra(obj.formato) + '" e o esperado é "' + FORMATO + '" (ou "' + FORMATO_REDES + '", do Redes HVAC Web).');
+        return nao('O arquivo não é um projeto do app Dutos de ar: o formato é "' + mostra(obj.formato) + '" e o esperado é "' + FORMATO + '" (ou "' + FORMATO_REDES + '", do Redes HVAC Web).');
       }
       var v = obj.versaoFormato, vMax = redes ? VERSAO_REDES : VERSAO;
       if (typeof v !== 'number' || v !== Math.floor(v) || v < 1) { return nao('O arquivo não diz a versão do formato (versaoFormato).'); }
@@ -3028,7 +3117,7 @@ window.HVAC = window.HVAC || {};
       for (k in defsProjeto) { if (tem(defsProjeto, k)) { P[k] = ler(defsProjeto[k], b[k], 'Projeto', rel); } }
       // cadastro de unidades (no formato 1 do redes, ausente: entra vazio, sem mais linhas)
       if (v1 && b.unidades === undefined) { P.unidades = []; }
-      else { P.unidades = lista(CAT.unidade, redes ? semTotal(b.unidades, rel) : b.unidades, 'Unidade', 'id', 'Unidades', 'unidades', rel); }
+      else { P.unidades = lista(CAT.unidade, redes ? semTotal(b.unidades, rel) : b.unidades, 'Unidade', 'id', 'Unidades', 'unidades', rel, CALADOS_UNIDADE); }
       if (objeto(b.ar)) { P.ar = abrirAr(b.ar, rel); }
       else {
         if (!v1 || b.ar !== undefined) {
@@ -3056,7 +3145,7 @@ window.HVAC = window.HVAC || {};
   var NIVEL = { info: 'INFO', convertido: 'CONVERTIDO', mantido: 'MANTIDO', substituido: 'SUBSTITUÍDO' };
   function texto(r, nome) {
     // T7 da E4: título; linha "Formato do arquivo" como no Água Gelada HVAC
-    var l = ['Relatório de importação · Dutos HVAC', 'Arquivo: ' + (nome || 'arquivo'),
+    var l = ['Relatório de importação · Dutos de ar', 'Arquivo: ' + (nome || 'arquivo'),
              'Formato do arquivo: ' + (r.formatoOrigem || FORMATO) + ' ' + r.versaoOrigem + ' · formato do app: ' + FORMATO + ' ' + VERSAO, r.relatorio.length + (r.relatorio.length === 1 ? ' linha' : ' linhas'), ''];
     r.relatorio.forEach(function (x) {
       l.push('[' + (NIVEL[x.nivel] || String(x.nivel)) + '] ' + x.onde + ' · ' + x.campo + ': no arquivo "' + x.valorArquivo + '", adotado "' + x.valorAdotado + '". ' + x.motivo);
@@ -3921,7 +4010,7 @@ window.HVAC = window.HVAC || {};
 </script>
 <!-- Plataforma: componentes e casca -->
 <script>
-/* ==== plataforma v0.8.0: js/interface/componentes.js ==== */
+/* ==== plataforma v0.11.1: js/interface/componentes.js ==== */
 /* Plataforma HVAC. Componentes do guia de interface: campo com estado, selos, valor calculado, seletor, segmentado, passos,
    cabeçalho de tela, indicador, bloco recolhível, barras, tabela de passos e, desde a v0.4.0, a lista de cartões do celular.
    Só montam HTML; não conhecem app nem motor.
@@ -3931,7 +4020,9 @@ window.HVAC = window.HVAC || {};
   var f = H.util.fmt, esc = f.esc;
   function daTela() { return H.ui.U || {}; }   // estado da tela guardado pela casca
 
+  // v0.9.0 (C2): selo com o texto "CONFERIR" (com ou sem parênteses) tem sempre a mesma cor, qualquer que seja o tipo pedido pelo app
   function selo(tipo, texto, fonte) {
+    if (/^\s*\(?\s*conferir\s*\)?\s*$/i.test(String(texto))) tipo = 'conferir';
     if (fonte) return '<button type="button" class="selo ' + tipo + '" data-acao="fonte" data-fonte="' + esc(fonte) + '" title="Ver a fonte">' + esc(texto) + '</button>';
     return '<span class="selo ' + tipo + '">' + esc(texto) + '</span>';
   }
@@ -3955,6 +4046,8 @@ window.HVAC = window.HVAC || {};
           '" title="' + esc(o.fonte || '') + '">Voltar ao padrão (' + (o.textoPadrao || f.num(o.padrao, casas).replace(/,0+$/, '')) + ')</button>'
         : selo('norma', o.seloPadrao || 'padrão da norma', o.fonte);
     } else if (o.fonte) estado = selo('norma', 'fonte', o.fonte);
+    // v0.10.0 (K2): o erro ocupa a linha do selo, sem linha a mais embaixo; o valor mostrado é o que vale (sem borda vermelha)
+    if (erro) { estado = '<span class="msg erro-campo" role="alert">' + esc(erro) + '</span>'; }
     return '<div class="campo' + (erro ? ' invalido' : '') + '">' +
       '<label for="' + o.id + '">' + esc(o.rotulo) + '</label>' +
       '<div class="entrada' + (o.fixo ? ' fixo' : '') + '">' +
@@ -3964,7 +4057,7 @@ window.HVAC = window.HVAC || {};
         (o.unidade ? '<span class="un">' + esc(o.unidade) + '</span>' : '') +
       '</div>' +
       '<div class="estado">' + estado + '</div>' +
-      (erro || aviso ? '<div class="msg" role="alert">' + esc(erro || aviso) + '</div>' : '') +
+      (!erro && aviso ? '<div class="msg" role="alert">' + esc(aviso) + '</div>' : '') +
     '</div>';
   }
 
@@ -3994,13 +4087,19 @@ window.HVAC = window.HVAC || {};
       }).join('') + '</div></div>' + (o.fonte ? '<div class="estado">' + selo('norma', 'fonte', o.fonte) + '</div>' : '') + '</div>';
   }
 
-  // Valor calculado: não se edita, e o clique abre a conta
+  /* Valor calculado: não se edita, e o clique abre a conta. v0.10.0 (D4 b): o.semSelo tira o selo "calculado" de cada valor; o app
+     põe uma vez, no bloco, a nota de C.notaCalculados() */
   function calculado(o) {
-    return '<div class="campo"><span class="rotulo">' + esc(o.rotulo) + '</span><div>' +
+    var est = (o.semSelo ? '' : selo('calc', 'calculado')) + (o.demo ? selo('demo', typeof o.demo === 'string' ? o.demo : 'valor do exemplo') : '');
+    return '<div class="campo' + (o.semSelo ? ' sem-selo' : '') + '"><span class="rotulo">' + esc(o.rotulo) + '</span><div>' +
       '<button type="button" class="valor-calc num" data-acao="' + (o.chave ? 'conta' : 'fonte') + '"' +
       (o.chave ? ' data-chave="' + o.chave + '"' : ' data-fonte="' + esc(o.fonte || '') + '"') + '>' + esc(o.valor) +
       (o.unidade ? ' <small>' + esc(o.unidade) + '</small>' : '') + '</button></div>' +
-      '<div class="estado">' + selo('calc', 'calculado') + (o.demo ? selo('demo', typeof o.demo === 'string' ? o.demo : 'valor do exemplo') : '') + '</div></div>';
+      (est ? '<div class="estado">' + est + '</div>' : '') + '</div>';
+  }
+  // v0.10.0 (D4 b): a nota única dos valores calculados de um bloco
+  function notaCalculados(texto) {
+    return '<p class="fraco nota-calc">' + selo('calc', 'calculado') + ' ' + esc(texto || 'Valores calculados: clique no valor para ver a conta.') + '</p>';
   }
 
   function passos(lista) {
@@ -4077,16 +4176,26 @@ window.HVAC = window.HVAC || {};
     }).join('') + '</ul>';
   }
 
-  H.ui.c = { selo: selo, campo: campo, texto: texto, seletor: seletor, segmentado: segmentado, calculado: calculado, passos: passos, aprender: aprender,
+  /* Cabeçalho da folha do memorial (v0.10.1): título numa linha e, abaixo, o carimbo em grade de 3 células com borda fina
+     (rótulo pequeno em cima, valor embaixo). titulo = HTML do título; celulas = [{ r (rótulo; vazio = célula só com valor),
+     v (valor, HTML do app) }]. As 3 primeiras são Projeto, Responsável e Revisão; células a mais (data, versão) vão na linha seguinte. */
+  function cabFolha(titulo, celulas) {
+    return '<div class="cab-f"><h1>' + titulo + '</h1><div class="carimbo">' + celulas.map(function (c) {
+      return '<div>' + (c.r ? '<span class="rot">' + esc(c.r) + '</span>' : '') + c.v + '</div>';
+    }).join('') + '</div></div>';
+  }
+
+  H.ui.c = { cabFolha: cabFolha, selo: selo, campo: campo, texto: texto, seletor: seletor, segmentado: segmentado, calculado: calculado, notaCalculados: notaCalculados, passos: passos, aprender: aprender,
              cabeca: cabeca, kpi: kpi, bloco: bloco, barras: barras, tabPassos: tabPassos, cartoes: cartoes };
 })(window.HVAC);
 
 </script>
 <script>
-/* ==== plataforma v0.8.0: js/interface/casca.js ==== */
+/* ==== plataforma v0.11.1: js/interface/casca.js ==== */
 /* Plataforma HVAC. Casca comum dos apps: estado, armazenamento, rotas, trilha, faixa de resultado, gaveta, janela, paleta de comandos,
    tema, modo aprendizado, arquivo de projeto com relatório de importação e impressão do memorial; desde a v0.4.0, o celular
-   (Menu, barra de passos, Voltar, dica por toque, tabelas que rolam, memorial em escala, teclado), só com a tela estreita.
+   (Menu, barra de passos, Voltar, dica por toque, tabelas que rolam, memorial em escala, teclado), só com a tela estreita; desde a
+   v0.11.0, a troca entre apps dentro do hub (publicar, recebe, projeto comum, "Todos os apps"), só quando o iframe é do hub.
    Tudo o que é próprio do app vem do manifesto H.app (contrato em docs\GUIA_INTERFACE.md). A casca não conhece motor nenhum:
    só chama as funções do manifesto. Carrega depois de componentes.js e antes dos arquivos do app; o manifesto é lido em iniciar(). */
 (function (H) {
@@ -4105,9 +4214,16 @@ window.HVAC = window.HVAC || {};
   var digitarDepois = null;                   // "<id>:<valor>" do parâmetro de teste ?digitar=, à espera do próximo desenho
   var despejar = false;                       // parâmetro de teste ?despejar=1: o texto do arquivo vai para a página a cada desenho
   function tem(o, k) { return !!o && Object.prototype.hasOwnProperty.call(o, k); }
+  /* v0.11.0: o app roda dentro do hub (Plataforma HVAC) quando o iframe dele traz o atributo data-hub-hvac. Só aí a casca publica
+     o arquivo, recebe dados de outros apps e do projeto comum e mostra "Todos os apps"; fora do hub nada disso existe. */
+  var temGuardado = false;                    // v0.11.0: o projeto aberto veio do navegador (não é o exemplo de quem nunca gravou)
+  var noHub = (function () { try { return !!(window.frameElement && window.frameElement.hasAttribute('data-hub-hvac')); } catch (e) { return false; } })();
 
   // ------------------------------------------------------------ armazenamento (o app funciona sem ele)
-  function guardar() { try { localStorage.setItem(A.chave, JSON.stringify(E)); } catch (e) { /* sem armazenamento: segue em memória */ } }
+  function guardar() {
+    try { localStorage.setItem(A.chave, JSON.stringify(E)); } catch (e) { /* sem armazenamento: segue em memória */ }
+    if (noHub) agendarPublicacao();
+  }
   function guardarPref() { try { localStorage.setItem(CHAVE_PREF, JSON.stringify({ aprender: U.aprender, tema: U.tema })); } catch (e) { /* idem */ } }
   function contar(rel, nivel) { var n = 0; rel.forEach(function (x) { if (x.nivel === nivel) n++; }); return n; }
   // O relatório abre sozinho quando o arquivo veio de formato anterior ou quando algum valor foi substituído
@@ -4121,6 +4237,7 @@ window.HVAC = window.HVAC || {};
       if (s) {
         var r = A.arquivo.abrir(s);
         if (r.ok) {
+          temGuardado = true;
           // mesmo caminho de importarTexto: relatório guardado e aberto na primeira tela quando houve conversão de formato ou substituição
           U.mostrarNaAbertura = pedeRelatorio(r);
           if (U.mostrarNaAbertura) U.importacao = { nome: 'projeto guardado no navegador', versaoOrigem: r.versaoOrigem, relatorio: r.relatorio, quando: fmtQuando() };
@@ -4132,8 +4249,9 @@ window.HVAC = window.HVAC || {};
   }
 
   // ------------------------------------------------------------ importação (arquivo de projeto e parâmetro de teste ?importar=)
-  function fmtQuando() {
-    var d = new Date(), z = function (n) { return ('0' + n).slice(-2); };
+  function fmtQuando(d) {   // d (v0.11.0): data a escrever; sem ela, agora
+    d = d || new Date();
+    var z = function (n) { return ('0' + n).slice(-2); };
     return z(d.getDate()) + '/' + z(d.getMonth() + 1) + '/' + d.getFullYear() + ' ' + z(d.getHours()) + ':' + z(d.getMinutes());
   }
   function htmlNaoAbriu(motivo) {
@@ -4228,8 +4346,10 @@ window.HVAC = window.HVAC || {};
      memorial (v0.8.0: "resumido" mostra a folha resumida, para conferir e gerar o PDF por --print-to-pdf).
      Os do app ficam em A.parametros = { nome: function (valor, U) }; se o app declara "clicar", "digitar" ou "despejar", vale o dele
      e a casca não age nesse parâmetro. */
+  // v0.11.0: no hub, o iframe srcdoc nasce sem hash; a rota de abertura vem do atributo data-rota do iframe ("#/projeto")
+  function rotaDoHub() { try { return noHub ? window.frameElement.getAttribute('data-rota') || '' : ''; } catch (e) { return ''; } }
   function lerRota() {
-    var h = (location.hash || '#/inicio').replace(/^#\/?/, ''), partes = h.split('?');
+    var h = (location.hash || rotaDoHub() || '#/inicio').replace(/^#\/?/, ''), partes = h.split('?');
     var seg = partes[0].split('/');
     U.tela = tem(A.rotas, seg[0]) ? seg[0] : 'inicio';
     var rota = A.rotas[U.tela];
@@ -4310,6 +4430,7 @@ window.HVAC = window.HVAC || {};
     main.className = rota.larga ? 'larga' : '';
     main.innerHTML = html;
     marcarTopicos(main);
+    unidadesNosCabecalhos(main);
     document.getElementById('trilha').innerHTML = htmlTrilha(R);
     var hf = htmlFaixa(R);
     document.getElementById('faixa').innerHTML = hf;
@@ -4341,7 +4462,9 @@ window.HVAC = window.HVAC || {};
           (U.sobre.valor ? '<div class="valor-g num">' + esc(U.sobre.valor) + '</div>' : '') + '</div><button class="x" data-acao="fechar" aria-label="Fechar" id="b-fechar">×</button></header>' +
           '<div class="corpo">' + U.sobre.html + '</div></aside>';
       } else if (U.sobre.tipo === 'janela') {
-        s += '<div class="janela" role="dialog" aria-modal="true">' + U.sobre.html + '</div>';
+        // v0.11.0: classe extra da janela (só a da troca no hub tem); "entra" anima só o primeiro desenho dela
+        s += '<div class="janela' + (U.sobre.classe ? ' ' + U.sobre.classe : '') + '" role="dialog" aria-modal="true">' + U.sobre.html + '</div>';
+        if (U.sobre.classe) U.sobre.classe = U.sobre.classe.replace(/\s*\bentra\b/, '');
       } else if (U.sobre.tipo === 'paleta') {
         s += '<div class="janela paleta" role="dialog" aria-modal="true" aria-label="Comandos"><input id="paleta-busca" type="text" placeholder="' + esc(A.paletaDica || 'Digite um comando') + '" autocomplete="off" value="' + esc(U.sobre.busca) + '">' +
           '<ul>' + comandosFiltrados().map(function (c, i) {
@@ -4378,6 +4501,7 @@ window.HVAC = window.HVAC || {};
     lista.push({ t: 'Salvar arquivo do projeto', fn: salvarArquivo });
     lista.push({ t: 'Abrir arquivo de projeto', fn: function () { document.getElementById('arquivo').click(); } });
     if (A.ajuda && A.ajuda.length) lista.push({ t: 'Abrir a ajuda', fn: function () { U.sobre = { tipo: 'janela', html: htmlAjuda() }; } });
+    if (noHub) lista.push({ t: 'Todos os apps', fn: todosOsApps });   // v0.11.0: só dentro do hub
     return lista;
   }
   function comandosFiltrados() {
@@ -4448,6 +4572,116 @@ window.HVAC = window.HVAC || {};
     baixar(textoArquivo(), 'application/json', nome);
   }
 
+  // ------------------------------------------------------------ troca entre apps no hub (v0.11.0; tudo só com noHub)
+  /* Publicar (A.publicar): depois de cada gravação (300 ms sem outra), ao abrir e ao sair, a casca guarda o arquivo de projeto do app,
+     como seria salvo, em hvac.troca.<A.id> = { app, nome, formato, versaoApp, quando (ISO), texto, resumo }. Texto igual ao guardado:
+     nada muda (nem a hora), para os outros apps não perguntarem à toa. A.publicar.resumo(E, R), opcional: o que o hub mostra na barra.
+     Receber (A.recebe = [{ de, origem, aplicar(E, arquivo, info) }]): ao abrir, para cada origem com publicação que este app ainda não
+     viu, a casca chama aplicar numa cópia do projeto; a lista devolvida ([{ campo, agora, novo }]) vai para a janela "Há dados novos";
+     lista vazia marca como vista, sem janela. Projeto comum (hvac.projeto.v1 = { quando, projeto: { nome, cliente, ... } }, gravado
+     pelo hub): os campos de identificação que o projeto do app tem (E.projeto) passam pela mesma janela; A.projetoComum = false
+     desliga, { rotulos } troca os rótulos. "Aplicar mudanças" e "Agora não" guardam a hora vista em hvac.troca.lidos.v1, por app:
+     só pergunta de novo quando a origem mudar. Fechar a janela sem escolher pergunta de novo na próxima abertura. */
+  var CHAVE_PROJETO = 'hvac.projeto.v1', CHAVE_LIDOS = 'hvac.troca.lidos.v1', PREFIXO_TROCA = 'hvac.troca.';
+  var CAMPOS_COMUNS = ['nome', 'cliente', 'local', 'responsavel', 'registro', 'revisao', 'data'];
+  var ROTULOS_COMUNS = { nome: 'Obra', cliente: 'Cliente', local: 'Local', responsavel: 'Responsável técnico', registro: 'Registro profissional', revisao: 'Revisão', data: 'Data' };
+  var relogioPublicar = null, filaTroca = [];
+  function lerJson(chave) { try { return JSON.parse(localStorage.getItem(chave) || 'null'); } catch (e) { return null; } }
+  function agendarPublicacao() {
+    if (!A || !A.publicar) return;
+    clearTimeout(relogioPublicar);
+    relogioPublicar = setTimeout(publicar, 300);
+  }
+  function publicar() {
+    clearTimeout(relogioPublicar); relogioPublicar = null;
+    if (!noHub || !A || !A.publicar || !E) return;
+    var texto = textoArquivo(), antes = lerJson(PREFIXO_TROCA + A.id), resumo = null;
+    if (antes && antes.texto === texto) return;
+    if (typeof A.publicar.resumo === 'function') {
+      try { resumo = A.publicar.resumo(E, A.calcular ? A.calcular(E) : null); } catch (e) { resumo = null; setTimeout(function () { throw e; }, 0); }
+    }
+    try {
+      localStorage.setItem(PREFIXO_TROCA + A.id, JSON.stringify({ app: A.id, nome: A.nome, formato: A.arquivo.formato, versaoApp: H.versao,
+        quando: new Date().toISOString(), texto: texto, resumo: resumo }));
+    } catch (e) { /* armazenamento cheio ou bloqueado: o app segue; a troca fica sem esta publicação */ }
+  }
+  function lidos() { var l = lerJson(CHAVE_LIDOS); return l && typeof l === 'object' ? l : {}; }
+  function marcarLido(de, quando) {
+    var l = lidos();
+    if (!l[A.chave] || typeof l[A.chave] !== 'object') l[A.chave] = {};
+    l[A.chave][de] = quando;
+    try { localStorage.setItem(CHAVE_LIDOS, JSON.stringify(l)); } catch (e) { /* idem */ }
+  }
+  function txtTroca(v) { return v === null || v === undefined || v === '' ? '—' : String(v); }
+  // Mudanças do projeto comum numa cópia do projeto: só campo que o app tem e valor comum preenchido
+  function aplicarComum(copia, comum) {
+    var cfg = A.projetoComum && typeof A.projetoComum === 'object' ? A.projetoComum : {}, rot = cfg.rotulos || {}, linhas = [];
+    if (!copia.projeto || typeof copia.projeto !== 'object') return linhas;
+    CAMPOS_COMUNS.forEach(function (k) {
+      var novo = comum[k];
+      if (!tem(copia.projeto, k) || novo === null || novo === undefined || String(novo).trim() === '') return;
+      novo = String(novo);
+      if (String(copia.projeto[k] === null || copia.projeto[k] === undefined ? '' : copia.projeto[k]) === novo) return;
+      linhas.push({ campo: tem(rot, k) ? rot[k] : ROTULOS_COMUNS[k], agora: copia.projeto[k], novo: novo });
+      copia.projeto[k] = novo;
+    });
+    return linhas;
+  }
+  // Monta a fila das janelas a mostrar: o projeto comum primeiro, depois cada origem de A.recebe, na ordem do manifesto
+  function montarFilaTroca() {
+    filaTroca = [];
+    if (!noHub || !A || !E) return;
+    var vistos = lidos()[A.chave] || {}, comum = A.projetoComum === false ? null : lerJson(CHAVE_PROJETO);
+    if (comum && comum.quando && comum.projeto && typeof comum.projeto === 'object' && vistos.projeto !== comum.quando) {
+      filaTroca.push({ de: 'projeto', origem: 'do projeto', quando: comum.quando, aplicar: function (c) { return aplicarComum(c, comum.projeto); } });
+    }
+    (A.recebe || []).forEach(function (r) {
+      if (!r || !r.de || r.de === A.id || typeof r.aplicar !== 'function') return;
+      var p = lerJson(PREFIXO_TROCA + r.de), arq;
+      if (!p || !p.quando || typeof p.texto !== 'string' || vistos[r.de] === p.quando) return;
+      try { arq = JSON.parse(p.texto); } catch (e) { return; }
+      filaTroca.push({ de: r.de, origem: r.origem || 'de ' + (p.nome || r.de), quando: p.quando,
+        aplicar: function (c) { return r.aplicar(c, arq, { quando: p.quando, nome: p.nome, versaoApp: p.versaoApp }); } });
+    });
+  }
+  // Mostra a próxima janela da fila (se não houver outra camada aberta); item sem mudança é marcado como visto e pulado
+  function proximaTroca() {
+    var it, copia, linhas;
+    while (noHub && !U.sobre && filaTroca.length) {
+      it = filaTroca.shift();
+      if ((lidos()[A.chave] || {})[it.de] === it.quando) continue;   // já respondida (a fila pode ter sido remontada com a janela aberta)
+      copia = JSON.parse(JSON.stringify(E));
+      try { linhas = it.aplicar(copia) || []; } catch (e) { setTimeout(function () { throw e; }, 0); continue; }
+      if (!linhas.length) { marcarLido(it.de, it.quando); continue; }
+      U.sobre = { tipo: 'janela', classe: 'troca entra', html: htmlTroca(it, linhas), troca: { de: it.de, quando: it.quando, copia: copia } };
+    }
+  }
+  function htmlTroca(it, linhas) {
+    return '<h2>Há dados novos ' + esc(it.origem) + '</h2><p class="suave" style="margin-bottom:10px">Salvos em ' + esc(fmtQuando(new Date(it.quando))) +
+      '. Confira o que muda neste app.</p><div class="tabela-rolo" style="max-height:52vh;overflow:auto"><table><thead><tr><th>Campo</th><th>Agora</th><th>Novo</th></tr></thead><tbody>' +
+      linhas.map(function (x) { return '<tr><td>' + esc(txtTroca(x.campo)) + '</td><td>' + esc(txtTroca(x.agora)) + '</td><td>' + esc(txtTroca(x.novo)) + '</td></tr>'; }).join('') +
+      '</tbody></table></div><div class="acoes" style="margin-top:12px"><button class="botao prim" data-acao="troca-aplicar">Aplicar mudanças</button>' +
+      '<button class="botao" data-acao="troca-agora-nao">Agora não</button></div>';
+  }
+  function respostaTroca(aplicar) {
+    var t = U.sobre && U.sobre.troca;
+    if (!t) return;
+    if (aplicar) { E = t.copia; U.delta = 0; U.erros = {}; guardar(); }
+    marcarLido(t.de, t.quando);
+    U.sobre = null;
+    proximaTroca();
+  }
+  function todosOsApps() { try { window.parent.postMessage({ hvac: 'todos-os-apps', app: A.id }, '*'); } catch (e) { /* sem hub */ } }
+  if (noHub) {
+    window.addEventListener('pagehide', function () { if (relogioPublicar) publicar(); });
+    // o hub (ou outro app) gravou algo novo enquanto este estava aberto: a janela aparece quando não houver outra camada
+    window.addEventListener('storage', function (ev) {
+      if (!A || !E || !ev.key || (ev.key !== CHAVE_PROJETO && ev.key.indexOf(PREFIXO_TROCA) !== 0) || ev.key === CHAVE_LIDOS) return;
+      montarFilaTroca();
+      if (!U.sobre) { proximaTroca(); if (U.sobre) desenharSobre(); }
+    });
+  }
+
   // ------------------------------------------------------------ alterações do projeto
   /* Caminho de um campo: "projeto.x.y" ou "amb.N.x.y" (N = índice em E.ambientes). App com outra raiz declara A.alvo(caminho, E) -> { o, k }. */
   function alvo(caminho) {
@@ -4477,22 +4711,22 @@ window.HVAC = window.HVAC || {};
     if (acaoSel && acao(acaoSel)) { el.setAttribute('data-valor', el.value); acao(acaoSel)(el); setTimeout(function () { desenhar(el.id || null); }, 0); return; }
     if (!caminho) return;
     var tipo = el.getAttribute('data-tipo'), comSinal = el.hasAttribute('data-negativo');   // data-negativo: o campo aceita número abaixo de zero
+    /* v0.10.0 (K2): o valor recusado não entra; a mensagem diz o que foi recusado e o valor que ficou (o que o campo volta a mostrar) */
+    var ficou = '; ficou ' + (String(el.defaultValue).trim() === '' ? 'vazio' : String(el.defaultValue).trim()) + '.';
     alterar(caminho, function (t) {
       if (tipo === 'txt' || tipo === 'sel') { t.o[t.k] = el.value; return; }
       var txt = el.value.trim();
       if (txt === '') {
         if (el.hasAttribute('data-anulavel')) { t.o[t.k] = null; delete U.erros[el.id]; }
-        else U.erros[el.id] = 'Preencha este campo.';
+        else U.erros[el.id] = 'O campo não pode ficar vazio' + ficou;
         return;
       }
       var v = f.ler(txt);
-      if (isNaN(v) || (v < 0 && !comSinal)) {
-        U.erros[el.id] = comSinal ? 'Digite um número (use vírgula para decimais).' : 'Digite um número maior ou igual a zero (use vírgula para decimais).';
-        return;
-      }
+      if (isNaN(v)) { U.erros[el.id] = '"' + txt + '" não é número (use vírgula para decimais)' + ficou; return; }
+      if (v < 0 && !comSinal) { U.erros[el.id] = '"' + txt + '" é negativo: o campo pede número maior ou igual a zero' + ficou; return; }
       // A.validar(caminho, v, E): texto do erro, ou '' quando o valor serve (limites próprios do app)
       var erro = A.validar ? A.validar(caminho, v, E) : '';
-      if (erro) { U.erros[el.id] = erro; return; }
+      if (erro) { U.erros[el.id] = String(erro).replace(/\.\s*$/, '') + ficou; return; }
       if (tipo === 'int') v = Math.round(v);
       // A.ajustar(caminho, v, E): valor final (o app pode limitar o valor e acertar campos ligados a ele)
       if (A.ajustar) v = A.ajustar(caminho, v, E);
@@ -4522,7 +4756,10 @@ window.HVAC = window.HVAC || {};
   var ACOES = {
     fonte: function (el) { abrirFonte(el.getAttribute('data-fonte')); },
     conta: function (el) { abrirConta(el.getAttribute('data-chave')); },
-    fechar: function () { U.sobre = null; },
+    fechar: function () { U.sobre = null; proximaTroca(); },   // v0.11.0: no hub, a próxima janela "Há dados novos", se houver
+    'troca-aplicar': function () { respostaTroca(true); },     // v0.11.0: janela "Há dados novos" (só no hub)
+    'troca-agora-nao': function () { respostaTroca(false); },
+    'todos-apps': todosOsApps,                                  // v0.11.0: avisa o hub (postMessage); fora dele o botão não existe
     bloco: function (el) { var b = el.getAttribute('data-bloco'); U.aberto[b] = !U.aberto[b]; },
     voltar: function (el) { alterar(el.getAttribute('data-caminho'), function (t) { t.o[t.k] = null; }); return null; },
     definir: function (el) {
@@ -4552,9 +4789,15 @@ window.HVAC = window.HVAC || {};
     passos: function () { U.sobre = { tipo: 'janela', html: htmlListaPassos() }; },           // celular: lista dos passos
 
     exemplo: function () {
-      if (window.confirm('Substituir o projeto aberto pelo exemplo?')) { E = A.arquivo.exemplo(); U.delta = 0; U.erros = {}; guardar(); }
+      if (window.confirm('Abrir o exemplo? ' + textoSaida())) { E = A.arquivo.exemplo(); U.delta = 0; U.erros = {}; guardar(); }
     }
   };
+  // v0.11.1 (G15 da E4 do Hub HVAC, aprovado pelo Francisco): o que as confirmações que trocam o projeto aberto dizem dele, com o nome da obra
+  function textoSaida() {
+    var nome = E && E.projeto && typeof E.projeto.nome === 'string' ? E.projeto.nome.trim() : '';
+    if (nome === 'Projeto sem nome') nome = '';
+    return (nome ? '"' + nome + '"' : 'O projeto aberto') + ' sai deste navegador. Para guardá-lo, use antes "Salvar arquivo".';
+  }
   function acao(nome) { return tem(A.acoes, nome) ? A.acoes[nome] : tem(ACOES, nome) ? ACOES[nome] : null; }
 
   document.addEventListener('click', function (ev) {
@@ -4580,7 +4823,7 @@ window.HVAC = window.HVAC || {};
         if (tecla === at.tecla && (!at.quando || at.quando(U))) { ev.preventDefault(); at.fn(E, U); return; }
       }
     }
-    if (ev.key === 'Escape' && U.sobre) { U.sobre = null; desenharSobre(); return; }
+    if (ev.key === 'Escape' && U.sobre) { U.sobre = null; proximaTroca(); desenharSobre(); return; }
     if (U.sobre && U.sobre.tipo === 'paleta') {
       var n = comandosFiltrados().length;
       if (ev.key === 'ArrowDown') { ev.preventDefault(); U.sobre.sel = Math.min(n - 1, U.sobre.sel + 1); desenharSobre(); focoPaleta(); }
@@ -4631,6 +4874,8 @@ window.HVAC = window.HVAC || {};
   function htmlMenu() {
     return '<h2>Menu</h2><p class="fraco" style="margin:2px 0 12px">' + esc(A.nome) + (A.rotuloVersao ? ' · ' + esc(A.rotuloVersao) : '') + '</p>' +
       '<div class="cel-lista-menu">' +
+        (noHub ? '<button type="button" class="botao" data-acao="todos-apps">Todos os apps</button>' : '') +           // v0.11.0: só no hub
+        '<button type="button" class="botao" id="cel-menu-passos" data-acao="passos">Passos do projeto</button>' +   // v0.10.0 (K1)
         '<button type="button" class="botao prim" data-acao="salvar">Salvar arquivo do projeto</button>' +
         '<label class="botao arquivo-projeto">Abrir arquivo de projeto<input type="file" data-arquivo-projeto accept=".json,application/json"></label>' +
         (rotaQueImprime() ? '<button type="button" class="botao" data-acao="pdf">Gerar PDF do memorial</button>' : '') +
@@ -4643,25 +4888,30 @@ window.HVAC = window.HVAC || {};
       '</div>';
   }
 
-  // Barra de passos embaixo (C3): anterior · atual (abre a lista dos passos) · próximo; rota fora da trilha mostra "Ver os passos"
+  /* Barra única embaixo (v0.10.0, K1 da auditoria de UX; antes, barra de passos com anterior · atual · próximo e a faixa por cima,
+     ≈ 110 px): à esquerda, os dois primeiros números da faixa do app (rota com faixa) ou o passo atual; à direita, o botão do passo
+     seguinte ("Resultados ›"); no último passo, "Ver os passos". A lista dos passos abre por esse botão e pelo Menu. A variação da
+     última alteração vira um balão acima da barra. */
   function indicePasso() {
     var ativa = A.rotas[U.tela].passo || U.tela, k;
     for (k = 0; k < A.trilha.length; k++) if (A.trilha[k].r === ativa) return k;
     return -1;
   }
   function htmlPassos(R) {
-    var tr = A.trilha, i = indicePasso(), x = i >= 0 ? tr[i] : null, meio;
-    function lado(j, seta, rot) {
-      if (j < 0 || j >= tr.length) return '<span class="vazio" aria-hidden="true">' + seta + '</span>';
-      return '<a href="#/' + tr[j].r + '" aria-label="' + rot + ': ' + esc(tr[j].t) + '">' + seta + '<small>' + esc(tr[j].t) + '</small></a>';
-    }
-    if (x) {
-      meio = '<button type="button" class="atual" id="cel-lista-passos" data-acao="passos" aria-label="Ver todos os passos"><small>Passo ' + (i + 1) + ' de ' + tr.length + '</small>' +
-        '<b>' + esc(x.t) + '</b><small' + (x.pend && x.pend(E, R) ? ' class="pend"' : '') + '>' + esc(x.s ? x.s(E, R) : '') + '</small></button>';
+    var tr = A.trilha, i = indicePasso(), x = i >= 0 ? tr[i] : null, fx = null, esq, dir, j = i < 0 ? 0 : i + 1;
+    if (A.rotas[U.tela].faixa && A.faixa) fx = A.faixa(E, R, U);
+    var itens = fx && fx.itens ? fx.itens.filter(function (it) { return !it.sec; }).slice(0, 2) : [];
+    if (itens.length) {
+      esq = itens.map(function (it) { return '<div class="item"><span>' + esc(it.rotulo) + '</span><b>' + esc(it.valor) + '</b></div>'; }).join('');
+    } else if (x) {
+      esq = '<div class="item passo-atual"><span>Passo ' + (i + 1) + ' de ' + tr.length + '</span><b>' + esc(x.t) + '</b></div>';
     } else {
-      meio = '<button type="button" class="atual" id="cel-lista-passos" data-acao="passos"><small>' + (U.tela === 'inicio' ? 'Início' : 'Fora da trilha') + '</small><b>Ver os passos</b></button>';
+      esq = '<div class="item passo-atual"><span>' + (U.tela === 'inicio' ? 'Início' : 'Fora da trilha') + '</span><b>' + esc(A.nome) + '</b></div>';
     }
-    return lado(i < 0 ? -1 : i - 1, '‹', 'Passo anterior') + meio + lado(i < 0 ? 0 : i + 1, '›', 'Próximo passo');
+    dir = j < tr.length
+      ? '<a class="cel-prox" href="#/' + tr[j].r + '" aria-label="Próximo passo: ' + esc(tr[j].t) + '">' + esc(tr[j].t) + ' ›</a>'
+      : '<button type="button" class="cel-prox" id="cel-lista-passos" data-acao="passos">Ver os passos</button>';
+    return '<div class="cel-res">' + esq + '</div>' + (fx && fx.delta ? '<div class="delta" role="status">' + esc(fx.delta) + '</div>' : '') + dir;
   }
   function htmlListaPassos() {
     return '<h2>Passos do projeto</h2><ol class="trilha cel-trilha">' + htmlTrilha(A.calcular ? A.calcular(E) : null) + '</ol>' +
@@ -4669,12 +4919,62 @@ window.HVAC = window.HVAC || {};
       '<button type="button" class="botao leve" data-acao="fechar">Fechar</button></div>';
   }
 
+  /* Tabela que não cabe no celular (v0.9.0, C1 da auditoria de UX, U29): rolar para o lado escondia resultado, acumulado e total,
+     e no celular a barra de rolagem não aparece. A casca empilha a tabela: cada linha vira um cartão com "rótulo valor", rótulos
+     tirados do cabeçalho (duas linhas de cabeçalho: "grupo: coluna"; unidade entre parênteses só se junta ao grupo); sem cabeçalho,
+     cada linha vira um par rótulo/valor (table.cel-pares). O app que precisa da tabela rolando marca data-celular="rolar". */
+  function textoCel(n) {
+    var s = '';
+    Array.prototype.forEach.call(n.childNodes, function (x) {
+      s += x.nodeType === 3 ? x.nodeValue : (x.nodeName === 'BR' ? ' ' : (x.nodeType === 1 ? ' ' + textoCel(x) + ' ' : ''));
+    });
+    return s;
+  }
+  function rotulosDoCabecalho(t) {
+    var cab = t.tHead, grade = [], rot = [], n = 0, c;
+    if (!cab || !cab.rows.length) return null;
+    Array.prototype.forEach.call(cab.rows, function (tr, li) {
+      var col = 0;
+      grade[li] = grade[li] || [];
+      Array.prototype.forEach.call(tr.cells, function (cel) {
+        var txt = textoCel(cel).replace(/\s+/g, ' ').trim(), r, k;
+        while (grade[li][col]) col++;
+        for (r = 0; r < (cel.rowSpan || 1); r++) for (k = 0; k < (cel.colSpan || 1); k++) {
+          grade[li + r] = grade[li + r] || [];
+          grade[li + r][col + k] = { t: txt, cel: cel };
+        }
+        col += cel.colSpan || 1;
+      });
+    });
+    grade.forEach(function (l) { n = Math.max(n, l.length); });
+    for (c = 0; c < n; c++) {
+      var partes = [], ultima = null;
+      grade.forEach(function (l) { var x = l[c]; if (x && x.cel !== ultima && x.t) partes.push(x.t); if (x) ultima = x.cel; });
+      rot.push(partes.reduce(function (a, b) { return !a ? b : (/^[(\[]/.test(b) ? a + ' ' + b : a + ': ' + b); }, ''));
+    }
+    return rot;
+  }
+  function empilharTabela(t) {
+    var rot = rotulosDoCabecalho(t);
+    if (!rot) { t.classList.add('cel-pares'); return; }
+    Array.prototype.forEach.call(t.querySelectorAll(':scope > tbody > tr, :scope > tfoot > tr'), function (tr) {
+      var col = 0;
+      Array.prototype.forEach.call(tr.cells, function (cel) {
+        var span = cel.colSpan || 1;
+        if (span === 1 && cel.tagName === 'TD' && !cel.hasAttribute('data-rotulo') && rot[col]) cel.setAttribute('data-rotulo', rot[col]);
+        col += span;
+      });
+    });
+    t.classList.add('empilha', 'cel-auto');
+  }
+
   // Tabelas de leitura (C13): tabela solta ganha o quadro que rola (fora da folha e das tabelas empilháveis) e o aviso quando não cabe
   function quadrosDeLeitura() {
     Array.prototype.forEach.call(document.querySelectorAll('#tela table'), function (t) {
-      if (t.closest('.folha') || t.classList.contains('empilha')) return;
+      if (t.closest('.folha') || t.classList.contains('empilha') || t.classList.contains('cel-pares') || t.parentNode.closest('table')) return;
       var rolo = t.closest('.tabela-rolo');
       if (!rolo) { rolo = document.createElement('div'); rolo.className = 'tabela-rolo'; t.parentNode.insertBefore(rolo, t); rolo.appendChild(t); }
+      if (rolo.scrollWidth > rolo.clientWidth + 1 && t.getAttribute('data-celular') !== 'rolar') empilharTabela(t);   // v0.9.0 (C1)
       var antes = rolo.previousElementSibling;
       if (rolo.scrollWidth > rolo.clientWidth + 1 && !(antes && antes.classList.contains('cel-rolar'))) {
         rolo.insertAdjacentHTML('beforebegin', '<p class="cel-rolar">Arraste a tabela para o lado para ver as outras colunas</p>');
@@ -4705,6 +5005,8 @@ window.HVAC = window.HVAC || {};
     });
   }
   window.addEventListener('resize', function () { if (celular()) escalarFolhas(); });
+  // v0.9.0 (C1): tabela dentro de um <details> fechado não tem largura no desenho; ao abrir, a casca mede e empilha se precisar
+  document.addEventListener('toggle', function (ev) { if (celular() && ev.target.open && ev.target.closest && ev.target.closest('#tela')) quadrosDeLeitura(); }, true);
 
   // Memorial (v0.6.1, Francisco, 2026-11-17): no papel, cada tópico numerado ("3. Resumo") começa numa folha nova; o primeiro
   // de cada folha fica logo abaixo do cabeçalho. A classe só tem efeito na impressão (impressao.css); a tela não muda.
@@ -4716,6 +5018,17 @@ window.HVAC = window.HVAC || {};
       Array.prototype.forEach.call(f.querySelectorAll('h2'), function (h) {
         if (/^\s*\d+\.\s/.test(h.textContent) && n++) h.classList.add('topico-folha');
       });
+    });
+  }
+
+  /* v0.10.0 (K5): na tela, cabeçalho de tabela sem caixa alta e com a unidade na 2.ª linha, como dutos e água já faziam com <br>:
+     "Vazão (m³/h)" escrito numa linha só vira "Vazão" + "(m³/h)" embaixo (span.un-th, em bloco só na tela). O texto do cabeçalho
+     não muda (o espaço fica); a folha do memorial fica como está. */
+  function unidadesNosCabecalhos(raiz) {
+    Array.prototype.forEach.call(raiz.querySelectorAll('th'), function (th) {
+      if (th.children.length || th.closest('.folha')) return;
+      var m = /^([\s\S]*\S)\s+(\([^()]+\))\s*$/.exec(th.textContent);
+      if (m) th.innerHTML = esc(m[1]) + ' <span class="un-th">' + esc(m[2]) + '</span>';
     });
   }
 
@@ -4793,7 +5106,10 @@ window.HVAC = window.HVAC || {};
     fechar: function () { U.sobre = null; },
     acoes: ACOES,
     celular: celular,                         // v0.4.0: true com a tela estreita (até 760 px, só na tela)
-    dica: dica                                // v0.4.0: balão de dica por 5 s (só age com a tela estreita)
+    dica: dica,                               // v0.4.0: balão de dica por 5 s (só age com a tela estreita)
+    noHub: function () { return noHub; },     // v0.11.0: true quando o app roda dentro do hub (iframe com data-hub-hvac)
+    publicar: publicar,                       // v0.11.0: publica agora, sem esperar os 300 ms (só age no hub, com A.publicar)
+    textoSaida: textoSaida                    // v0.11.1: '"<obra>" sai deste navegador. Para guardá-lo, use antes "Salvar arquivo".'
   };
 
   // Topo: nome do app, rótulo de versão, ícone próprio (opcional) e botão de ajuda (só quando o manifesto traz itens de ajuda)
@@ -4802,6 +5118,10 @@ window.HVAC = window.HVAC || {};
     if (A.icone) { var svg = document.querySelector('.marca svg'); if (svg) svg.outerHTML = A.icone; }
     if (A.ajuda && A.ajuda.length && !document.getElementById('b-ajuda')) {
       document.getElementById('topo-acoes').insertAdjacentHTML('afterbegin', '<button class="icone" id="b-ajuda" data-acao="ajuda">Ajuda</button>');
+    }
+    // v0.11.0: dentro do hub, "Todos os apps" antes da marca (no celular, só no Menu)
+    if (noHub && !document.getElementById('b-apps')) {
+      document.querySelector('.topo-linha').insertAdjacentHTML('afterbegin', '<button type="button" class="icone" id="b-apps" data-acao="todos-apps">Todos os apps</button>');
     }
   }
 
@@ -4815,6 +5135,9 @@ window.HVAC = window.HVAC || {};
     lerRota();
     if (U.mostrarNaAbertura && U.importacao) { U.sobre = { tipo: 'janela', html: htmlImportacao() }; }
     U.mostrarNaAbertura = false;
+    // v0.11.0, só no hub: publica o projeto guardado (o exemplo de quem nunca gravou não vai para os outros apps) e mostra a
+    // janela "Há dados novos", que espera a do relatório de abertura, se houver
+    if (noHub) { if (temGuardado) publicar(); montarFilaTroca(); proximaTroca(); }
     desenhar();
   };
 })(window.HVAC);
@@ -4865,11 +5188,11 @@ window.HVAC = window.HVAC || {};
   }
   // campo numérico do catálogo (def) num caminho do projeto, com padrão, selo da fonte e a linha "em uso"
   function campoDef(def, caminho, valor) {
-    var k = def.pct ? 100 : 1;
+    var k = def.pct ? 100 : 1, vazioManual = def.p === null && (valor === null || valor === undefined);   // DD5 (etapa 5): campo manual vazio, sem selo
     var html = C.campo({ id: idDe(caminho), caminho: caminho, rotulo: def.rotulo, valor: valor === null ? null : valor * k, unidade: def.un, casas: def.casas,
-                         padrao: def.p === null ? undefined : def.p * k, alterado: valor !== def.p, fonte: def.fonte, seloPadrao: 'norma', inteiro: !!def.int,
+                         padrao: def.p === null ? undefined : def.p * k, alterado: valor !== def.p, fonte: vazioManual ? undefined : def.fonte, seloPadrao: 'norma', inteiro: !!def.int,
                          negativo: !!def.livre, anulavel: !!(def.nulo && (def.livre || def.p === null)) });   // temperatura: campo com sinal; sem padrão: aceita vazio
-    return comNota(def.fonte ? comSelo(html, def.fonte) : html, def.p === null ? '' : emUso(def, valor));
+    return comNota(def.fonte && !vazioManual ? comSelo(html, def.fonte) : html, def.p === null ? '' : emUso(def, valor));
   }
   function textoP(chave, E) {
     var def = CAT.projeto[chave], caminho = 'projeto.' + chave;
@@ -4892,33 +5215,35 @@ window.HVAC = window.HVAC || {};
   };
 
   // ------------------------------------------------------------ Início: o Projeto aberto e os cinco passos
+  // G15 da E4 do Hub HVAC (aprovado pelo Francisco, 10/12/2026): botões do Início no mesmo padrão dos 5 apps
   function acoesInicio(U) {
     return '<div class="acoes" style="margin-top:14px">' +
-        '<a class="botao prim" href="#/projeto">Continuar o projeto</a>' +
-        '<button class="botao" data-acao="abrir-arquivo">Abrir arquivo</button>' +
+        '<a class="botao prim" href="#/projeto">Ir para o projeto</a>' +
+        '<button class="botao so-computador" data-acao="abrir-arquivo">Abrir arquivo</button>' +
+        '<label class="botao arquivo-projeto so-celular">Abrir arquivo<input type="file" data-arquivo-projeto accept=".json,application/json"></label>' +
         '<button class="botao" data-acao="salvar">Salvar arquivo</button>' +
         '<button class="botao" data-acao="exemplo">Abrir o exemplo</button>' +
-        '<button class="botao" data-acao="vent-importar">Importar vazões da ventilação</button>' +   // T19 da E4
         '<button class="botao perigo" data-acao="novo-projeto">Começar projeto novo</button>' +
-        (U.importacao ? '<button class="botao leve" data-acao="ver-importacao">Ver o relatório de importação</button>' : '') +
+        '<button class="botao" data-acao="vent-importar">Importar vazões da ventilação</button>' +   // T19 da E4
+        (U.importacao ? '<button class="botao leve" data-acao="ver-importacao">Ver o relatório da última importação</button>' : '') +
       '</div>';
   }
   T.inicio = function (E, U, R) {
     var p = E.projeto;
-    return C.cabeca('Dutos HVAC: dutos de ar', p.nome || 'Projeto sem nome',
+    return C.cabeca('Início', p.nome || 'Projeto sem nome',
         // T2 da E4
         'Redes de dutos de ar, de insuflamento e retorno ou de exaustão, pelo método da perda de carga constante: trechos, conexões, componentes, dimensão sugerida, boca crítica e ventilador. ' +
         'Serve à readequação de linhas com o equipamento existente: a vazão nominal e a pressão estática disponível dele, informadas na rede, são comparadas com a rede nova. NBR 16401-1 e ASHRAE Fundamentals 2021.') +
       '<div class="cartao"><h2>Projeto aberto</h2>' + X.inicioAr(E, R) + acoesInicio(U) + '</div>' +
-      '<div class="cartao"><h2>Os cinco passos</h2><ul class="pend">' +
+      '<div class="cartao"><h2>Como o trabalho anda</h2><ul class="pend">' +
         '<li><b>1</b><span><a href="#/projeto">Projeto</a>: identificação; ar, método e critérios dos dutos. Cada padrão aparece escrito, com a fonte.</span></li>' +
-        '<li><b>2</b><span><a href="#/unidades">Unidades</a>: cadastro dos equipamentos (fancoil, built-in, self), com o calor sensível que as bocas dividem. Importa da carga térmica.</span></li>' +
+        '<li><b>2</b><span><a href="#/unidades">Unidades</a>: cadastro dos equipamentos (fancoil, built-in, self-contained), com o calor sensível que as bocas dividem. Importa da carga térmica.</span></li>' +
         '<li><b>3</b><span><a href="#/dutos">Dutos de ar</a>: uma rede por ventilador (insuflamento e retorno, ou exaustão), com o equipamento existente, e uma linha por trecho, com a dimensão sugerida. A linha abre o trecho, com as conexões, os componentes e a conta passo a passo. Importa as vazões da ventilação.</span></li>' +   // T3 da E4
         '<li><b>4</b><span><a href="#/resultados">Resultados</a>: ventilador e equipamento, bocas críticas, balanceamento e vazamento. Cada número abre a conta.</span></li>' +
         '<li><b>5</b><span><a href="#/memorial">Memorial</a>: a folha para imprimir, com método, premissas, trechos, ventilador e referências.</span></li>' +
       '</ul><p class="fraco" style="margin-top:12px">Dados do app: <a href="#/referencias" data-g="atalho-referencias">Referências</a>, com as tabelas dos dutos usadas nas contas, a fonte e o selo de cada linha. ' +
         // T1 da E4
-        'A água gelada fica no app Água Gelada HVAC. Arquivos do Redes HVAC Web abrem aqui, sem a água.</p></div>' +
+        'A água gelada fica no app Água gelada. Arquivos do Redes HVAC Web abrem aqui, sem a água.</p></div>' +
       C.aprender('O projeto fica guardado neste navegador. Para levar a outro computador ou guardar uma revisão, use "Salvar arquivo": o arquivo .json abre de novo em "Abrir arquivo".');
   };
 
@@ -5054,7 +5379,7 @@ window.HVAC = window.HVAC || {};
 </script>
 <script>
 /* ==== js/interface/unidades.js ==== */
-/* Dutos HVAC. Tela Unidades: cadastro dos equipamentos (fancoil, built-in, self), com o calor sensível, que é o total que as
+/* Dutos HVAC. Tela Unidades: cadastro dos equipamentos (fancoil, built-in, self-contained), com o calor sensível, que é o total que as
    bocas da rede de ar dividem (veio do telas_ar.js do redes-hvac-web v0.9.5, modo só de dutos; U1 da E4: o calor total saiu
    do cadastro). Só monta HTML: nenhuma conta é feita aqui. Carrega depois de telas.js e de tabela.js. */
 (function (H) {
@@ -5078,6 +5403,12 @@ window.HVAC = window.HVAC || {};
   };
   T.unidades = function (E, U, R) {
     var P = E.projeto, us = P.unidades || [], G = H.ui.tabela, info = X.usoUnidades(P);
+    // T4 (E2 do Hub HVAC): coluna de conferência só quando alguma unidade traz o insuflamento da carga térmica (N2)
+    var temCT = us.some(function (u) { return typeof u.insuflamentoCTM3h === 'number' && isFinite(u.insuflamentoCTM3h); });
+    // D1/D2 da revisão de N1/N2 (aprovado em 10/12/2026): gravado em ar padrão, mostrado no ar do local (× 1,2 ÷ ρ₂₀ da vazão pelo calor, a das bocas)
+    var fl = R && R.dutos && R.dutos.ar && R.dutos.ar.rhoVazao > 0 ? M.ar.RHO_PADRAO / R.dutos.ar.rhoVazao : 1, horas = {};
+    us.forEach(function (u) { if (typeof u.insuflamentoCTM3h === 'number' && u.insuflamentoCTQuando) { horas[u.insuflamentoCTQuando] = true; } });
+    var hora = Object.keys(horas).length === 1 ? Object.keys(horas)[0] : '';
     var tabela = G.montar({
       id: 'tab-unidades', base: 'projeto.unidades', linhas: us.map(function (l, i) { return { i: i, l: l }; }), cat: CAT.unidade,
       colunas: [
@@ -5089,23 +5420,27 @@ window.HVAC = window.HVAC || {};
         { t: 'Origem do calor sensível', w: 290, v: function (x, i) {
           var u = us[i];
           return u.origemArquivo ? '<span data-g="origem">carga térmica: ' + esc(u.origemArquivo) + (u.origemItem ? ', ' + esc(u.origemItem) : '') + (u.origemData ? ', ' + esc(u.origemData) : '') + '</span>' : '<span class="fraco">digitado</span>';
-        } },
+        } }
+      ].concat(temCT ? [{ t: 'Insuflamento na carga térmica (conferência)<br>m³/h', w: 150, num: true, v: function (x, i) {
+          var q = us[i].insuflamentoCTM3h;
+          return '<span data-g="uni.' + i + '.insct">' + (typeof q === 'number' && isFinite(q) ? f.num(q * fl, 0) : '—') + '</span>';
+        } }] : []).concat([
         { t: 'Usada em', w: 250, v: function (x) {
           if (x.semId) { return '<span class="sit vazia">sem ID: linha ignorada</span>'; }
           if (x.repetido) { return '<span class="sit dados">ID repetido: vale a primeira</span>'; }
           return x.usos.length ? esc(x.usos.join('; ')) : '<span class="fraco">—</span>';
         } }
-      ],
+      ]),
       res: function (i) { return info[i]; },
-      wAcoes: 120,
+      wAcoes: 170,
       acoes: function (i) {
         return '<button type="button" class="mini" data-acao="uni-dup" data-i="' + i + '" title="Duplicar a unidade">Duplicar</button>' +
-          '<button type="button" class="mini perigo" data-acao="uni-del" data-i="' + i + '" title="Excluir a unidade" aria-label="Excluir a unidade">×</button>';
+          '<button type="button" class="mini excluir" data-acao="uni-del" data-i="' + i + '" aria-label="Excluir a unidade ' + esc(us[i].id || '') + '">Excluir</button>';
       },
       vazio: 'Nenhuma unidade ainda. Crie uma ou importe da carga térmica.',
       empilha: true
     });
-    return '<div class="rede">' + C.cabeca(X.passo('unidades'), 'Unidades', 'Cadastro dos equipamentos (fancoil, built-in, self): uma linha por unidade. A rede de ar aponta para a unidade pelo ID.') +
+    return '<div class="rede">' + C.cabeca(X.passo('unidades'), 'Unidades', 'Cadastro dos equipamentos (fancoil, built-in, self-contained): uma linha por unidade. A rede de ar aponta para a unidade pelo ID.') +
       // T4 da E4: a 2ª frase (o calor total para o Redes HVAC Web) saiu, com a coluna "Calor total" (U1)
       C.aprender('O calor sensível é o que o ar insuflado retira do recinto: define a vazão de ar.') +
       '<div class="acoes barra-tab"><button type="button" class="botao prim" data-acao="uni-nova">Acrescentar unidade</button>' +
@@ -5114,6 +5449,9 @@ window.HVAC = window.HVAC || {};
       tabela +
       '<p class="fraco" style="margin-top:10px">Calor sensível: é o total que as bocas da rede de ar dividem; a rede avisa quando a soma das bocas difere dele em mais de ' + f.campo(M.dutos.TOL_CALOR_UNIDADE * 100, 0) + ' %. ' +
         'Editar à mão o calor sensível de uma unidade importada apaga a origem. Colunas de fundo cinza são só de leitura.</p>' +
+      (temCT ? '<p class="fraco" style="margin-top:6px" data-g="nota-insct">Insuflamento da carga térmica no ar do local' +
+        (R && R.dutos && R.dutos.ar && typeof R.dutos.ar.altitude === 'number' ? ' (' + f.num(R.dutos.ar.altitude, 0) + ' m)' : '') + ', na hora de pico do sistema' + (hora ? ' (' + esc(hora) + ')' : '') +
+        '; a rede usa o calor sensível no pico de cada ambiente.</p>' : '') +
       '<div class="acoes" style="margin-top:16px"><a class="botao prim" href="#/dutos">Seguir para os dutos de ar</a></div></div>';
   };
 })(window.HVAC);
@@ -5348,9 +5686,14 @@ window.HVAC = window.HVAC || {};
     var ua = r.unidadeAtendida, noCaminho = {}, exa = X.exaustao(r), OPS_LADO = X.opsLado(r), ordem = X.ordemLados(r);
     ['insuflamento', 'retorno'].forEach(function (nm) { var ld = r.lados[nm]; if (ok && ld) { ld.caminho.forEach(function (id) { noCaminho[ch(id)] = true; }); } });
 
+    /* DD4 (etapa 5 da auditoria de UX): a ajuda de cada campo fica recolhida; o toque no rótulo abre e fecha (U.ajudaAberta, app.js),
+       e o modo aprendizado mostra todas, como o "Por quê?" */
     function campoR(k, extra) {
-      var def = CAT.arRede[k], cm = base + k;
-      return X.comNota(C.campo({ id: X.id(cm), caminho: cm, rotulo: def.rotulo, valor: rd[k], unidade: def.un, casas: def.casas, anulavel: true, negativo: !!def.livre }), nota(extra || esc(def.fonte)));
+      var def = CAT.arRede[k], cm = base + k, id = X.id(cm), aberta = !!(U.aprender || (U.ajudaAberta || {})[k]);
+      var h = C.campo({ id: id, caminho: cm, rotulo: def.rotulo, valor: rd[k], unidade: def.un, casas: def.casas, anulavel: true, negativo: !!def.livre });
+      h = h.replace('<label for="' + id + '">' + esc(def.rotulo) + '</label>', '<label for="' + id + '"><button type="button" class="rot-ajuda" id="ajuda-' + id + '" data-acao="ajuda-campo" data-k="' + k +
+        '" aria-expanded="' + aberta + '" title="' + (aberta ? 'Fechar a ajuda' : 'Ver a ajuda') + '">' + esc(def.rotulo) + '</button></label>');
+      return aberta ? X.comNota(h, nota(extra || esc(def.fonte))) : h;
     }
     var notaUni = ua.id === '' ? 'opcional: a unidade do cadastro que esta rede atende'
       : (!ua.existe ? 'não está no cadastro de unidades' : (ua.calorSensivelW === null ? 'cadastrada sem o calor sensível' : 'calor sensível de ' + n(ua.calorSensivelW, 0) + ' W' +
@@ -5363,34 +5706,36 @@ window.HVAC = window.HVAC || {};
       (exa ? '' : C.seletor({ id: X.id(base + 'unidade'), caminho: base + 'unidade', rotulo: 'Unidade atendida', valor: rd.unidade, opcoes: X.opcoesUnidade(P, rd.unidade), nota: notaUni }) +
         campoR('dT')) + campoR('vazamentoPct') + campoR('efeitoSistema') + campoR('filtroSaturado') + campoR('vDescarga') + '</div>';
 
+    // etapa 2 da auditoria de UX (DD1): larguras medidas a 1.366 e 1.280 px sem campo cortado (ID e montante com 4 caracteres,
+    // vazão e calor com 5 algarismos, dimensões com 4, "Insuflamento" e "Retangular" inteiros); a folga da grade está no app.css (DD2)
     var colunas = [
-      { t: 'ID', k: 'id', tipo: 'txt', w: 50 },
-      { t: 'Montante', k: 'montante', tipo: 'txt', w: 80, lista: 'lista-ids-ar', dica: 'ventil.' },
-      { t: 'Lado', k: 'lado', tipo: 'sel', w: 122, opcoes: function () { return OPS_LADO; }, so: function (l) { return ch(l.montante) === '' || l.lado !== ''; } },
-      { t: 'Descrição', k: 'descricao', tipo: 'txt', w: 80 },
-      { t: 'Vazão inf.<br>m³/h', k: 'vazao', tipo: 'num', w: 58 },
-      { t: 'Calor sens.<br>W', k: 'qs', tipo: 'num', w: 58, so: function (l, i) { return !exa && (r.trechos[i].boca || l.qs !== null); } },
-      { t: 'Forma', k: 'forma', tipo: 'sel', w: 114, opcoes: opsForma },
-      { t: 'Ø<br>mm', k: 'd', tipo: 'num', w: 52, so: function (l) { return M.secao.circular(l.forma); } },
-      { t: 'Largura<br>mm', k: 'a', tipo: 'num', w: 52, so: function (l) { return l.forma === 'retangular' || l.forma === 'oval'; } },
-      { t: 'Altura<br>mm', k: 'b', tipo: 'num', w: 52, so: function (l) { return l.forma === 'retangular' || l.forma === 'oval'; } },
-      { t: 'Lado fixo<br>mm', k: 'ladoFixo', tipo: 'num', w: 52, so: function (l) { return l.forma === 'retangular' || l.forma === 'oval'; } },
-      { t: 'Compr.<br>m', k: 'L', tipo: 'num', w: 50 }
+      { t: 'ID', k: 'id', tipo: 'txt', w: 60 },
+      { t: 'Montante', k: 'montante', tipo: 'txt', w: 60, lista: 'lista-ids-ar', dica: 'ventil.' },
+      { t: 'Lado', k: 'lado', tipo: 'sel', w: 120, opcoes: function () { return OPS_LADO; }, so: function (l) { return ch(l.montante) === '' || l.lado !== ''; } },
+      { t: 'Descrição', k: 'descricao', tipo: 'txt', w: 95 },
+      { t: 'Vazão inf.<br>m³/h', k: 'vazao', tipo: 'num', w: 66 },
+      { t: 'Calor sens.<br>W', k: 'qs', tipo: 'num', w: 66, so: function (l, i) { return !exa && (r.trechos[i].boca || l.qs !== null); } },
+      { t: 'Forma', k: 'forma', tipo: 'sel', w: 106, opcoes: opsForma },
+      { t: 'Ø<br>mm', k: 'd', tipo: 'num', w: 58, so: function (l) { return M.secao.circular(l.forma); } },
+      { t: 'Largura<br>mm', k: 'a', tipo: 'num', w: 58, so: function (l) { return l.forma === 'retangular' || l.forma === 'oval'; } },
+      { t: 'Altura<br>mm', k: 'b', tipo: 'num', w: 58, so: function (l) { return l.forma === 'retangular' || l.forma === 'oval'; } },
+      { t: 'Lado fixo<br>mm', k: 'ladoFixo', tipo: 'num', w: 58, so: function (l) { return l.forma === 'retangular' || l.forma === 'oval'; } },
+      { t: 'Compr.<br>m', k: 'L', tipo: 'num', w: 54 }
     ];
     var resultados = [
-      { t: 'Vazão<br>m³/h', w: 60, num: true, v: function (t) { return X.marca('d.' + t.id + '.q', n(t.qM3h, 1)); } },
-      { t: 'Veloc.<br>m/s', w: 46, num: true, v: function (t) { return X.marca('d.' + t.id + '.v', n(t.v, 2)); } },
-      { t: 'Perda<br>Pa/m', w: 46, num: true, v: function (t) { return X.marca('d.' + t.id + '.paM', n(t.paM, 2)); } },
-      { t: 'ΔP trecho<br>Pa', w: 58, num: true, v: function (t) { return X.marca('d.' + t.id + '.dp', n(t.dp, 2)); } },
-      { t: 'Acumulado<br>Pa', w: 78, num: true, v: function (t) { return X.marca('d.' + t.id + '.acum', n(t.acumulado, 2)); } },
-      { t: 'Sugerida<br>mm', w: 116, v: function (t, i) {
+      { t: 'Vazão<br>m³/h', w: 58, num: true, v: function (t) { return X.marca('d.' + t.id + '.q', n(t.qM3h, 1)); } },
+      { t: 'Veloc.<br>m/s', w: 44, num: true, v: function (t) { return X.marca('d.' + t.id + '.v', n(t.v, 2)); } },
+      { t: 'Perda<br>Pa/m', w: 44, num: true, v: function (t) { return X.marca('d.' + t.id + '.paM', n(t.paM, 2)); } },
+      { t: 'ΔP trecho<br>Pa', w: 52, num: true, v: function (t) { return X.marca('d.' + t.id + '.dp', n(t.dp, 2)); } },
+      { t: 'Acumulado<br>Pa', w: 60, num: true, v: function (t) { return X.marca('d.' + t.id + '.acum', n(t.acumulado, 2)); } },
+      { t: 'Sugerida<br>mm', w: 88, v: function (t, i) {
         if (!t.sugestao) { return '<span class="fraco" title="' + esc(t.motivoSugestao || '') + '">—</span>'; }
         var s = t.sugestao, dica = n(s.v, 2) + ' m/s · ' + n(s.paM, 2) + ' Pa/m';
         return '<span title="' + esc(dica) + '">' + X.marca('d.' + t.id + '.sug', X.dimAr(t.forma, s.d, s.a, s.b)) + '</span>' +
           (X.sugestaoIgual(t) ? ' <span class="fraco" title="A dimensão do trecho já é a sugerida">✓</span>'
             : ' <button type="button" class="mini" data-acao="duto-aplicar" data-i="' + i + '" title="Aplicar a sugestão a este trecho (' + esc(dica) + ')">Aplicar</button>');
       } },
-      { t: 'Situação', w: 116, v: function (t) {
+      { t: 'Situação', w: 90, v: function (t) {
         return X.seloSituacaoAr(t) + (ok && t.boca && critica(r, t) ? ' <span class="selo calc" data-g="critica-ar">crítica</span>' : '') + avisosCurtos(t);
       } }
     ];
@@ -5400,13 +5745,18 @@ window.HVAC = window.HVAC || {};
       id: 'tab-dutos', base: base + 'trechos', linhas: rd.trechos.map(function (l, i) { return { i: i, l: l }; }), cat: CAT.arTrecho, colunas: colunas,
       resultados: resultados, res: function (i) { return r.trechos[i]; },
       classe: function (i) { return ok && noCaminho[ch(rd.trechos[i].id)] ? 'no-caminho' : ''; },
-      wAcoes: 176,
+      // DD3 (etapa 2 da auditoria de UX): na linha só Abrir e "⋯"; mover, duplicar e excluir no menu da linha (U.menuDuto, app.js)
+      wAcoes: 77,
       acoes: function (i) {
+        var aberto = U.menuDuto === i, nome = rd.trechos[i].id || '(sem ID)';
         return '<a class="mini" href="#/duto/' + i + '" title="Abrir o trecho: conexões, componentes e a conta">Abrir</a>' +
-          '<button type="button" class="mini" data-acao="duto-sobe" data-i="' + i + '" title="Mover para cima" aria-label="Mover para cima"' + (i === 0 ? ' disabled' : '') + '>↑</button>' +
-          '<button type="button" class="mini" data-acao="duto-desce" data-i="' + i + '" title="Mover para baixo" aria-label="Mover para baixo"' + (i === nT - 1 ? ' disabled' : '') + '>↓</button>' +
-          '<button type="button" class="mini" data-acao="duto-dup" data-i="' + i + '" title="Duplicar o trecho, com as conexões e os componentes">Duplicar</button>' +
-          '<button type="button" class="mini perigo" data-acao="duto-del" data-i="' + i + '" title="Excluir o trecho" aria-label="Excluir o trecho">×</button>';
+          '<button type="button" class="mini mais" id="duto-mais-' + i + '" data-acao="duto-menu" data-i="' + i + '" aria-haspopup="menu" aria-expanded="' + aberto +
+            '" aria-label="Mais ações do trecho ' + esc(nome) + '" title="Mais ações do trecho">⋯</button>' +
+          (aberto ? '<div class="menu-linha" id="duto-menu" role="menu" aria-label="Trecho ' + esc(nome) + '">' +
+            '<button type="button" role="menuitem" id="duto-menu-sobe" data-acao="duto-sobe" data-i="' + i + '"' + (i === 0 ? ' disabled' : '') + '>Mover para cima</button>' +
+            '<button type="button" role="menuitem" id="duto-menu-desce" data-acao="duto-desce" data-i="' + i + '"' + (i === nT - 1 ? ' disabled' : '') + '>Mover para baixo</button>' +
+            '<button type="button" role="menuitem" id="duto-menu-dup" data-acao="duto-dup" data-i="' + i + '" title="Duplicar o trecho, com as conexões e os componentes">Duplicar o trecho</button>' +
+            '<button type="button" role="menuitem" id="duto-menu-del" class="perigo" data-acao="duto-del" data-i="' + i + '">Excluir o trecho</button></div>' : '');
       },
       vazio: 'Nenhum trecho ainda. Comece pelo trecho que sai do ventilador (montante vazio) e escolha o lado.',
       rolo: 'so-computador'
@@ -5430,15 +5780,24 @@ window.HVAC = window.HVAC || {};
         C.seletor({ id: 'sel-rede', rotulo: 'Rede de ar', valor: String(ri), acaoSel: 'rede-sel',
                     opcoes: redes.map(function (y, j) { return { v: String(j), t: (y.id || '(sem ID)') + (y.descricao ? ' · ' + y.descricao : '') }; }) }) +
         '<button type="button" class="botao" data-acao="rede-nova">Criar rede de ar</button>' +
-        '<button type="button" class="botao" data-acao="rede-dup">Duplicar a rede</button>' +
-        '<button type="button" class="botao perigo" data-acao="rede-del">Excluir a rede</button>' +
         '<button type="button" class="botao" data-acao="vent-importar">Importar vazões da ventilação</button>' +   // T19 da E4
+        // DD6 (etapa 5 da auditoria de UX): duplicar e excluir a rede no menu ⋯ da rede, o mesmo da linha (U.menuDuto = -2, app.js)
+        (function () {
+          var aberto = U.menuDuto === -2, nome = rd.id || '(sem ID)';
+          return '<span class="mais-rede"><button type="button" class="botao mais" id="duto-mais--2" data-acao="duto-menu" data-i="-2" aria-haspopup="menu" aria-expanded="' + aberto +
+              '" aria-label="Mais ações da rede ' + esc(nome) + '" title="Mais ações da rede">⋯</button>' +
+            (aberto ? '<div class="menu-linha" id="duto-menu" role="menu" aria-label="Rede ' + esc(nome) + '">' +
+              '<button type="button" role="menuitem" id="rede-menu-dup" data-acao="rede-dup">Duplicar a rede</button>' +
+              '<button type="button" role="menuitem" id="rede-menu-del" class="perigo" data-acao="rede-del">Excluir a rede ' + esc(nome) + '</button></div>' : '') + '</span>';
+        })() +
         '<span class="fraco">rede ' + (ri + 1) + ' de ' + redes.length + '</span></div>' +
       '<div class="cartao"><h2>Dados da rede</h2>' + dados +
         '<p class="fraco" style="margin-top:10px">' + (exa ? 'O vazamento admissível não tem padrão: é dado do projeto.' : 'O ΔT de insuflamento e o vazamento admissível não têm padrão: são dados do projeto.') + ' O vazamento entra só na vazão do ventilador; os trechos são dimensionados sem ele. ' +
-        'Efeito do sistema e filtro saturado: vazio vale 0 Pa.</p>' +
-        '<div class="sub" data-g="equipamento"><h3>Equipamento existente (opcional)</h3><div class="grade">' + campoR('qEquip') + campoR('pDisp') + '</div>' +
-          X.comparaEquipAr(r, false) + '</div></div>' +
+        'Efeito do sistema e filtro saturado: vazio vale 0 Pa. Toque no nome de um campo para ver a ajuda dele.</p>' +
+        // DD4: "Equipamento existente (opcional)" recolhido quando vazio, aberto quando preenchido
+        '<details class="sub mais-equip" data-g="equipamento"' + (rd.qEquip !== null && rd.qEquip !== undefined || rd.pDisp !== null && rd.pDisp !== undefined ? ' open' : '') +
+          '><summary><h3>Equipamento existente (opcional)</h3></summary><div class="grade">' + campoR('qEquip') + campoR('pDisp') + '</div>' +
+          X.comparaEquipAr(r, false) + '</details></div>' +
       C.bloco('arVaz', '·', 'Vazamento admissível: valores de referência', 'NBR 16401-1, p. 27, l. 1: 5 % ou 2 % da vazão, conforme o tipo de sistema', numero(V.vazamentoPct) ? f.campo(V.vazamentoPct, 1) : '—', '% em uso', function () {
         return X.tabelaLeitura('leitura', [
           { t: 'Tipo de sistema', v: function (l) { return esc(l.tipo); } },
@@ -6416,7 +6775,9 @@ window.HVAC = window.HVAC || {};
                 o simultâneo aparece só como informação.
    A unidade guarda a origem (arquivo, item e data); importar de
    novo casa pela origem e, depois, pelo ID igual ao nome do ambiente, e a janela mostra novo, atualiza ou igual antes de
-   gravar. Nada é alterado na carga térmica web. Carrega depois de telas_ar.js; as ações ficam em app.js. */
+   gravar. Nada é alterado na carga térmica web. Carrega depois de telas_ar.js; as ações ficam em app.js.
+   N2 (E2 do Hub HVAC): o insuflamento da carga térmica (0.13.0 em diante) vai para insuflamentoCTM3h, só para conferência. No hub,
+   receber() aplica sem janela (origem "Plataforma HVAC"). */
 (function (H) {
   'use strict';
   var f = H.util.fmt, esc = f.esc, M = H.motor, X = H.ui.redes;
@@ -6429,11 +6790,25 @@ window.HVAC = window.HVAC || {};
   function numero(v) { return typeof v === 'number' && isFinite(v); }
   function ch(id) { return M.rede.chave(id); }
   function n1(v) { return f.num(v, 1); }
+  function m3h(v) { return numero(v) ? f.num(v, 0) + ' m³/h' : 'vazio'; }
   function inteiroEm(x, a, b) { return numero(x) && Math.floor(x) === x && x >= a && x <= b; }
   function quando(r) { return inteiroEm(r.mes, 1, 12) && DIAS[r.dia] && inteiroEm(r.hora, 1, 24) ? MESES[r.mes - 1] + ', ' + DIAS[r.dia] + ', ' + r.hora + ' h' : ''; }
   function hoje() { var d = new Date(), z = function (n) { return ('0' + n).slice(-2); }; return z(d.getDate()) + '/' + z(d.getMonth() + 1) + '/' + d.getFullYear(); }
   function recusa(m) { return { ok: false, motivo: m, versao: 0, itens: [], simultaneo: null }; }
 
+  // N2 (E2 do Hub HVAC, 10/12/2026): insuflamento da carga térmica (0.13.0 em diante), em m³/h, só para conferência; ausente ou inválido = null
+  function insuflamento(r) { var v = ehObj(r) && ehObj(r.vazoes) ? r.vazoes.insuflamentoM3h : null; return numero(v) && v > 0 ? v : null; }
+  /* D1/D2 da revisão de N1/N2 (aprovado em 10/12/2026): a carga térmica grava o insuflamento em ar padrão (1,2 kg/m³), na hora do sistema
+     (vazoesQuando). A unidade guarda o valor do arquivo (ar padrão) e a hora; a tela, a janela e o relatório mostram no ar do local,
+     Q × 1,2 ÷ ρ₂₀ da vazão pelo calor (M.ar, rhoVazao: só altitude), como a vazão das bocas. */
+  function fatorLocal(E) {
+    try { return M.ar.RHO_PADRAO / M.ar.propriedades(M.dutos.premissas((E.projeto && E.projeto.ar) || {}).premissas).rhoVazao; } catch (e) { return 1; }
+  }
+  // G1 (aprovado em 10/12/2026): o ar do local com a altitude, " (1.160 m)"
+  function altLocal(E) {
+    try { return ' (' + f.num(M.ar.propriedades(M.dutos.premissas((E.projeto && E.projeto.ar) || {}).premissas).altitude, 0) + ' m)'; } catch (e) { return ''; }
+  }
+  function m3hLocal(v, fl) { return numero(v) ? m3h(v * fl) : 'vazio'; }
   // ------------------------------------------------------------ leitura do arquivo (sem tela)
   // Devolve { ok, motivo, versao, projeto (nome), itens: [{ tipo: 'ambiente' | 'conjunto', item (chave da origem), nome, descricao,
   //   calorSensivelW (null = não entra), quando, motivo }], simultaneo: { valor, quando } | null }
@@ -6443,10 +6818,10 @@ window.HVAC = window.HVAC || {};
       if (!ehObj(obj) || obj.formato !== FORMATO_CT || !Array.isArray(obj.ambientes) || !obj.ambientes.length) { return recusa(OUTRO); }
       var vf = Number(obj.versaoFormato);
       if (!numero(vf)) { vf = 1; }
-      var SALVAR = 'abra-o na carga térmica web (v0.5.1 ou mais nova), salve de novo e importe';
+      var SALVAR = 'abra-o no app Carga térmica (v0.5.1 ou mais nova), salve de novo e importe';
       if (vf < VERSAO_MIN) { return recusa('O arquivo é do formato ' + vf + ' da carga térmica, que não traz o calor sensível: ' + SALVAR + '.'); }
       if (!ehObj(obj.resultados) || !Array.isArray(obj.resultados.ambientes)) { return recusa('O arquivo não traz o bloco de resultados (salvo por outra ferramenta ou editado): ' + SALVAR + '.'); }
-      var res = obj.resultados, itens = [], usados = Object.create(null), soma = 0, validos = 0, total = 0;
+      var res = obj.resultados, itens = [], usados = Object.create(null), soma = 0, validos = 0, total = 0, insQ = ehObj(res.vazoesQuando) ? quando(res.vazoesQuando) : '';
       obj.ambientes.forEach(function (a, k) {
         if (!ehObj(a)) { return; }
         total++;
@@ -6457,14 +6832,14 @@ window.HVAC = window.HVAC || {};
         else if (!numero(r.sensivelAmbienteW)) { motivo = 'calor sensível ilegível no arquivo'; }
         else if (!(r.sensivelAmbienteW > 0)) { motivo = 'calor sensível nulo ou negativo (' + n1(r.sensivelAmbienteW) + ' W): o ambiente não tem ganho de calor sensível na janela de ocupação'; }
         else { v = r.sensivelAmbienteW; soma += v; validos++; }
-        itens.push({ tipo: 'ambiente', item: item, nome: rot, descricao: rot, calorSensivelW: v, quando: v === null ? '' : quando(r), motivo: motivo });
+        itens.push({ tipo: 'ambiente', item: item, nome: rot, descricao: rot, calorSensivelW: v, insCT: v === null ? null : insuflamento(r), insQuando: insQ, quando: v === null ? '' : quando(r), motivo: motivo });
       });
       if (!total) { return recusa(OUTRO); }
       var pj = ehObj(obj.projeto) && typeof obj.projeto.nome === 'string' ? obj.projeto.nome.trim() : '', cj = res.conjunto, sim = null;
       if (ehObj(cj) && numero(cj.sensivelAmbienteSimultaneoW)) { sim = { valor: cj.sensivelAmbienteSimultaneoW, quando: quando(cj) }; }
       if (total > 1) {
         itens.push({ tipo: 'conjunto', item: 'conjunto', nome: '', descricao: 'Conjunto dos ' + total + ' ambientes' + (pj ? ' · ' + pj : ''),
-                     calorSensivelW: validos === total ? Math.round(soma * 10) / 10 : null, quando: 'soma dos máximos dos ambientes',
+                     calorSensivelW: validos === total ? Math.round(soma * 10) / 10 : null, insCT: validos === total ? insuflamento(cj) : null, insQuando: insQ, quando: 'soma dos máximos dos ambientes',
                      motivo: validos === total ? '' : 'há ambiente sem calor sensível válido no arquivo: a soma dos máximos não fecha' });
       }
       return { ok: true, motivo: '', versao: vf, projeto: pj, itens: itens, simultaneo: sim };
@@ -6483,19 +6858,20 @@ window.HVAC = window.HVAC || {};
     if (it.tipo === 'ambiente' && k !== '') { for (i = 0; i < us.length; i++) { if (!tomadas[i] && ch(us[i].id) === k) { return i; } } }
     return -1;
   }
-  function situar(lido, P, nome) {
-    var us = P.unidades || [], tomadas = {}, reimporta = false;
+  // hub (E2 do Hub HVAC, R2): ao receber de novo, marca os itens do tipo que já veio (ambientes ou conjunto), inclusive ambiente novo da carga
+  function situar(lido, P, nome, hub) {
+    var us = P.unidades || [], tomadas = {}, reimporta = false, tipos = {};
     var itens = lido.itens.map(function (it) {
-      var x = { tipo: it.tipo, item: it.item, nome: it.nome, descricao: it.descricao, calorSensivelW: it.calorSensivelW, quando: it.quando, motivo: it.motivo, alvo: -1, situacao: 'fora', marcado: false };
+      var x = { tipo: it.tipo, item: it.item, nome: it.nome, descricao: it.descricao, calorSensivelW: it.calorSensivelW, insCT: it.insCT === undefined ? null : it.insCT, insQuando: it.insQuando || '', quando: it.quando, motivo: it.motivo, alvo: -1, situacao: 'fora', marcado: false };
       if (it.calorSensivelW === null) { return x; }
       x.alvo = casar(us, it, nome, tomadas);
       if (x.alvo < 0) { x.situacao = 'novo'; return x; }
-      tomadas[x.alvo] = true; reimporta = true;
-      x.situacao = us[x.alvo].calorSensivelW === it.calorSensivelW && us[x.alvo].origemItem === it.item && us[x.alvo].origemArquivo === nome ? 'igual' : 'atualiza';
+      tomadas[x.alvo] = true; reimporta = true; tipos[x.tipo] = true;
+      x.situacao = us[x.alvo].calorSensivelW === it.calorSensivelW && us[x.alvo].origemItem === it.item && us[x.alvo].origemArquivo === nome && (x.insCT === null || us[x.alvo].insuflamentoCTM3h === x.insCT) ? 'igual' : 'atualiza';
       return x;
     });
     // marca inicial: na primeira importação, os ambientes; ao importar de novo, o que já tinha vindo deste arquivo
-    itens.forEach(function (x) { x.marcado = x.situacao !== 'fora' && (reimporta ? x.alvo >= 0 : (x.tipo === 'ambiente' || itens.length === 1)); });
+    itens.forEach(function (x) { x.marcado = x.situacao !== 'fora' && (reimporta ? (hub ? !!tipos[x.tipo] : x.alvo >= 0) : (x.tipo === 'ambiente' || itens.length === 1)); });
     return itens;
   }
   function idNovo(us) {
@@ -6507,11 +6883,12 @@ window.HVAC = window.HVAC || {};
 
   // ------------------------------------------------------------ janela da escolha
   function textoSituacao(x, us) {
-    var u = x.alvo >= 0 ? us[x.alvo] : null;
+    var u = x.alvo >= 0 ? us[x.alvo] : null, fl = fatorLocal(K().projeto());
     if (x.situacao === 'fora') { return '<span class="sit dados">não entra</span> ' + esc(x.motivo); }
     if (x.situacao === 'novo') { return '<span class="sit ok">novo</span> cria uma unidade'; }
     if (x.situacao === 'igual') { return '<span class="sit vazia">igual</span> unidade ' + esc(u.id) + ' já tem este valor'; }
     return '<span class="sit revisar">atualiza</span> unidade ' + esc(u.id) + ': ' + (numero(u.calorSensivelW) ? n1(u.calorSensivelW) + ' W' : 'vazio') + ' → ' + n1(x.calorSensivelW) + ' W' +
+      (x.insCT !== null && u.insuflamentoCTM3h !== x.insCT ? '; insuflamento na carga térmica ' + m3hLocal(u.insuflamentoCTM3h, fl) + ' → ' + m3hLocal(x.insCT, fl) : '') +
       (u.origemArquivo ? '' : ' (digitada: passa a ter a origem)');
   }
   function htmlJanela() {
@@ -6572,31 +6949,58 @@ window.HVAC = window.HVAC || {};
     K().janela(htmlJanela());
     return null;
   }
-  // grava as unidades marcadas e abre o relatório; escreve direto no projeto, para a origem não ser apagada pela regra do campo digitado
-  function aplicar() {
-    var p = pendente, E, us, linhas = [], cont = { novo: 0, atualiza: 0, igual: 0 }, data = hoje();
-    if (!p) { return null; }
-    E = K().projeto(); us = E.projeto.unidades;
-    p.itens.forEach(function (x) {
-      var u, antes;
+  /* Grava os itens marcados no projeto E (o aberto, ou a cópia da troca no hub) e devolve { linhas (relatório), mudancas ([{ campo, agora, novo }]
+     da janela "Há dados novos" do hub), cont }. Escreve direto no projeto, para a origem não ser apagada pela regra do campo digitado.
+     N2 (E2 do Hub HVAC): o insuflamento da carga térmica vai para a unidade só para conferência; sem ele no arquivo, fica como está. */
+  function gravar(E, itens, nome, data, simultaneo) {
+    var us = E.projeto.unidades, linhas = [], mudancas = [], cont = { novo: 0, atualiza: 0, igual: 0 };
+    function w(v) { return numero(v) ? n1(v) + ' W' : ''; }
+    var fl = fatorLocal(E), lt = altLocal(E);
+    itens.forEach(function (x) {
+      var u, antes, qAntes, iAntes, origemAntes, rot;
       if (!x.marcado || x.situacao === 'fora') { return; }
       u = x.alvo >= 0 ? us[x.alvo] : null; antes = u && numero(u.calorSensivelW) ? n1(u.calorSensivelW) + ' W' : '(vazio)';
+      qAntes = u ? u.calorSensivelW : null; iAntes = u && numero(u.insuflamentoCTM3h) ? u.insuflamentoCTM3h : null; origemAntes = u ? u.origemArquivo : '';
       if (!u) { u = M.formato.linhaNova('unidade', { id: idNovo(us), descricao: x.descricao }); us.push(u); }
-      u.calorSensivelW = x.calorSensivelW; u.origemArquivo = p.nome; u.origemItem = x.item; u.origemData = data;
+      u.calorSensivelW = x.calorSensivelW; u.origemArquivo = nome; u.origemItem = x.item; u.origemData = data;
+      if (x.insCT !== null) { u.insuflamentoCTM3h = x.insCT; u.insuflamentoCTQuando = x.insQuando || ''; }
       cont[x.situacao]++;
+      rot = u.id + ', ' + x.descricao;
+      if (x.situacao === 'novo') { mudancas.push({ campo: rot, agora: '', novo: 'unidade nova' }); }
+      if (x.situacao === 'novo' || qAntes !== x.calorSensivelW) { mudancas.push({ campo: rot + ': calor sensível', agora: w(qAntes), novo: w(x.calorSensivelW) }); }
+      if (x.insCT !== null && iAntes !== x.insCT) { mudancas.push({ campo: rot + ': insuflamento na carga térmica, no ar do local' + lt, agora: iAntes === null ? '' : m3hLocal(iAntes, fl), novo: m3hLocal(x.insCT, fl) }); }
+      if (x.situacao !== 'novo' && origemAntes !== nome) { mudancas.push({ campo: rot + ': origem', agora: origemAntes || '', novo: nome }); }
       linhas.push({ nivel: 'info', onde: 'Unidade ' + u.id, campo: 'Calor sensível', valorArquivo: n1(x.calorSensivelW) + ' W (' + x.descricao + (x.quando ? '; ' + x.quando : '') + ')',
         valorAdotado: n1(x.calorSensivelW) + ' W', motivo: x.situacao === 'novo' ? 'unidade nova' : (x.situacao === 'igual' ? 'a unidade já tinha este valor' : 'atualizada; antes: ' + antes) });
+      if (x.insCT !== null && iAntes !== x.insCT) {
+        linhas.push({ nivel: 'info', onde: 'Unidade ' + u.id, campo: 'Insuflamento na carga térmica', valorArquivo: m3h(x.insCT) + ' de ar padrão' + (x.insQuando ? ' (' + x.insQuando + ')' : ''), valorAdotado: m3hLocal(x.insCT, fl) + ' no ar do local' + lt,
+          motivo: 'só para conferência: a vazão da rede sai do calor sensível' + (iAntes === null ? '' : '; antes: ' + m3hLocal(iAntes, fl)) });
+      }
     });
-    if (p.lido.simultaneo && p.itens.some(function (x) { return x.marcado && x.tipo === 'conjunto'; })) {
-      linhas.push({ nivel: 'info', onde: 'Conjunto', campo: 'Calor sensível simultâneo', valorArquivo: n1(p.lido.simultaneo.valor) + ' W', valorAdotado: 'não usado',
+    if (simultaneo && itens.some(function (x) { return x.marcado && x.tipo === 'conjunto'; })) {
+      linhas.push({ nivel: 'info', onde: 'Conjunto', campo: 'Calor sensível simultâneo', valorArquivo: n1(simultaneo.valor) + ' W', valorAdotado: 'não usado',
         motivo: 'em volume constante cada ambiente recebe a vazão do seu máximo: a unidade do conjunto leva a soma dos máximos dos ambientes' });
     }
+    return { linhas: linhas, mudancas: mudancas, cont: cont };
+  }
+  // Troca no hub (plataforma 0.11.0, R2 da E2): o arquivo publicado pela carga térmica, aplicado à cópia E; a origem gravada é "Plataforma HVAC" (T5)
+  var ORIGEM_HUB = 'Plataforma HVAC';
+  function receber(E, arquivo) {
+    var lido = ler(arquivo);
+    if (!lido.ok || !E.projeto) { return []; }
+    if (!Array.isArray(E.projeto.unidades)) { E.projeto.unidades = []; }
+    return gravar(E, situar(lido, E.projeto, ORIGEM_HUB, true), ORIGEM_HUB, hoje(), null).mudancas;
+  }
+  function aplicar() {
+    var p = pendente, g;
+    if (!p) { return null; }
+    g = gravar(K().projeto(), p.itens, p.nome, hoje(), p.lido.simultaneo);
     pendente = null;
     H.ui.U.erros = {}; H.ui.U.delta = 0;
     K().guardar();
     K().relatorio({ titulo: 'Importação da carga térmica', nome: p.nome,
-      resumo: X.plural(cont.novo, 'unidade nova', 'unidades novas') + ' · ' + X.plural(cont.atualiza, 'atualizada', 'atualizadas') + ' · ' + X.plural(cont.igual, 'igual', 'iguais'),
-      linhas: linhas, arquivoTxt: String(p.nome).replace(/\.json$/i, '').replace(/[^\wÀ-ú]+/g, '_') + '_relatorio_importacao_ct.txt' });
+      resumo: X.plural(g.cont.novo, 'unidade nova', 'unidades novas') + ' · ' + X.plural(g.cont.atualiza, 'atualizada', 'atualizadas') + ' · ' + X.plural(g.cont.igual, 'igual', 'iguais'),
+      linhas: g.linhas, arquivoTxt: String(p.nome).replace(/\.json$/i, '').replace(/[^\wÀ-ú]+/g, '_') + '_relatorio_importacao_ct.txt' });
     return null;
   }
   // botão "Importar da carga térmica": campo de arquivo próprio (o da casca abre o projeto do app)
@@ -6630,7 +7034,7 @@ window.HVAC = window.HVAC || {};
     else if (valor === 'so-ambiente' || valor === 'so-conjunto') { so({ getAttribute: function () { return valor.slice(3); } }); }
   }
 
-  X.importaCT = { ler: ler, situar: situar, marcar: marcar, so: so, aplicar: aplicar, parametro: parametro, comando: comando, abrirTexto: abrirTexto };
+  X.importaCT = { ler: ler, situar: situar, receber: receber, ORIGEM_HUB: ORIGEM_HUB, marcar: marcar, so: so, aplicar: aplicar, parametro: parametro, comando: comando, abrirTexto: abrirTexto };
   X.importarCargaTermica = escolherArquivo;
 })(window.HVAC);
 
@@ -6811,17 +7215,18 @@ window.HVAC = window.HVAC || {};
   }
 
   // ------------------------------------------------------------ gravar (escreve direto no projeto) e abrir o relatório (T21)
-  function aplicar() {
-    var p = pendente, P, redes, linhas = [], cont = { nova: 0, atualiza: 0, igual: 0, fora: 0 }, avisadas = Object.create(null), primeira = -1, tocadas = Object.create(null);
-    if (!p) { return null; }
-    P = K().projeto().projeto; redes = P.ar.redes;
-    var alt = p.lido.altitude, altDutos = P.ar.premissas ? P.ar.premissas.altitude : null;
+  /* Grava os itens no projeto P (o aberto, ou o da cópia da troca no hub) e devolve { linhas (relatório), mudancas ([{ campo, agora, novo }] da janela
+     "Há dados novos" do hub, R5 da E2 do Hub HVAC), cont, primeira (índice da primeira rede tocada) }. */
+  function gravar(P, itens, lido) {
+    var redes, linhas = [], mudancas = [], cont = { nova: 0, atualiza: 0, igual: 0, fora: 0 }, avisadas = Object.create(null), primeira = -1, tocadas = Object.create(null);
+    redes = P.ar.redes;
+    var alt = lido.altitude, altDutos = P.ar.premissas ? P.ar.premissas.altitude : null;
     if (numero(alt) && numero(altDutos) && Math.abs(alt - altDutos) > 0.5) {
       linhas.push({ nivel: 'info', onde: 'Projeto', campo: 'Altitude', valorArquivo: f.num(alt, 0) + ' m', valorAdotado: f.num(altDutos, 0) + ' m',
         motivo: 'A altitude da ventilação (' + f.num(alt, 0) + ' m) é diferente da dos dutos (' + f.num(altDutos, 0) + ' m): os dutos ficam com a sua.' });
     }
-    p.itens.forEach(function (x) {
-      var j, rd, t, antes;
+    itens.forEach(function (x) {
+      var j, rd, t, antes, qAntes;
       if (x.conflito && !avisadas[ch(x.rede)]) {
         avisadas[ch(x.rede)] = true;
         linhas.push({ nivel: 'convertido', onde: 'Rede ' + x.redePedida, campo: 'Papel', valorArquivo: 'insuflamento e exaustão', valorAdotado: 'exaustão na rede ' + x.rede,
@@ -6840,7 +7245,7 @@ window.HVAC = window.HVAC || {};
       // a boca: a que já existe com o ID ou uma nova, ligada ao ventilador
       t = null;
       rd.trechos.forEach(function (y) { if (!t && ch(y.id) === ch(x.id)) { t = y; } });
-      antes = t && numero(t.vazao) ? n1(t.vazao) + ' m³/h' : '(vazio)';
+      antes = t && numero(t.vazao) ? n1(t.vazao) + ' m³/h' : '(vazio)'; qAntes = t && numero(t.vazao) ? t.vazao : null;
       if (!t) {
         t = M.formato.linhaNova('arTrecho', { id: x.id, montante: '', lado: x.lado, descricao: x.nome });
         rd.trechos.push(t);
@@ -6850,13 +7255,14 @@ window.HVAC = window.HVAC || {};
       var outro = texto(t.descricao) !== '' && texto(t.descricao) !== x.nome ? texto(t.descricao) : '';
       if (outro) { t.descricao = x.nome; }   // risco 2: a descrição passa a ser o ambiente do arquivo
       cont[x.situacao]++;
+      if (x.situacao !== 'igual') { mudancas.push({ campo: rd.id + ', boca ' + x.id + ': vazão', agora: qAntes === null ? '' : f.num(qAntes, 0) + ' m³/h', novo: f.num(x.vazao, 0) + ' m³/h' }); }
       linhas.push({ nivel: 'info', onde: 'Rede ' + rd.id, campo: 'Boca ' + x.id, valorArquivo: n1(x.vazao) + ' m³/h (' + x.nome + ')', valorAdotado: n1(x.vazao) + ' m³/h',
         motivo: (x.situacao === 'nova' ? 'boca nova, ligada direto ao ventilador' : (x.situacao === 'igual' ? 'a boca já tinha esta vazão' : 'vazão atualizada; antes: ' + antes)) +
           (outro ? '; a boca era de ' + outro + ': descrição trocada' : '') });
     });
     // risco 1 do revisor (aprovado): boca de ambiente do arquivo (ID <ambiente>-I/-R/-E/-C) que não veio desta vez fica com a vazão, com linha
     var ambs = Object.create(null);
-    (p.lido.ambientes || []).forEach(function (a) { ambs[ch(a)] = true; });
+    (lido.ambientes || []).forEach(function (a) { ambs[ch(a)] = true; });
     redes.forEach(function (rd) {
       (rd.trechos || []).forEach(function (y) {
         var m = /^(.*)-([IREC])$/i.exec(texto(y.id));
@@ -6865,7 +7271,19 @@ window.HVAC = window.HVAC || {};
           motivo: 'A boca não veio neste arquivo: vazão mantida. Confira se o ambiente ainda tem este lado; se não tiver, apague a boca.' });
       });
     });
-    p.lido.linhas.forEach(function (l) { linhas.push(l); });
+    lido.linhas.forEach(function (l) { linhas.push(l); });
+    return { linhas: linhas, mudancas: mudancas, cont: cont, primeira: primeira };
+  }
+  // Troca no hub (plataforma 0.11.0, R5 da E2): o bloco "vazoes" que a Ventilação publica (o mesmo "Exportar vazões"), aplicado à cópia E
+  function receber(E, arquivo) {
+    var lido = ler(ehObj(arquivo) ? arquivo.vazoes : null);
+    if (!lido.ok || !E.projeto || !ehObj(E.projeto.ar) || !Array.isArray(E.projeto.ar.redes)) { return []; }
+    return gravar(E.projeto, situar(lido, E.projeto), lido).mudancas;
+  }
+  function aplicar() {
+    var p = pendente, g, linhas, cont, primeira;
+    if (!p) { return null; }
+    g = gravar(K().projeto().projeto, p.itens, p.lido); linhas = g.linhas; cont = g.cont; primeira = g.primeira;
     pendente = null;
     if (primeira >= 0) { H.ui.U.rede = primeira; }
     H.ui.U.erros = {}; H.ui.U.delta = 0;
@@ -6904,7 +7322,7 @@ window.HVAC = window.HVAC || {};
   // parâmetro de teste ?vent=aplicar: o mesmo que o botão Importar da janela aberta por ?importar-vent=
   function comando(valor) { if (valor === 'aplicar') { aplicar(); } }
 
-  X.importaVent = { ler: ler, situar: situar, aplicar: aplicar, parametro: parametro, comando: comando, abrirTexto: abrirTexto };
+  X.importaVent = { ler: ler, situar: situar, receber: receber, aplicar: aplicar, parametro: parametro, comando: comando, abrirTexto: abrirTexto };
   X.importarVentilacao = escolherArquivo;
 })(window.HVAC);
 
@@ -7423,7 +7841,7 @@ window.HVAC = window.HVAC || {};
     var d = new Date(), z = function (x) { return (x < 10 ? '0' : '') + x; };
     return z(d.getDate()) + '/' + z(d.getMonth() + 1) + '/' + d.getFullYear();
   }
-  // cadastro de unidades (fancoil, built-in, self) e onde cada uma é usada; U1: sem o calor total, que é da água gelada
+  // cadastro de unidades (fancoil, built-in, self-contained) e onde cada uma é usada; U1: sem o calor total, que é da água gelada
   function tabUnidades(P) {
     var uso = X.usoUnidades(P), L = [];
     (P.unidades || []).forEach(function (u, i) { if (!uso[i].semId && !uso[i].repetido) { L.push({ u: u, usos: uso[i].usos }); } });
@@ -7456,9 +7874,11 @@ window.HVAC = window.HVAC || {};
     function h2(t, quebra) { s++; return '<h2' + (quebra ? ' class="quebra"' : '') + '>' + s + '. ' + esc(t) + '</h2>'; }   // quebra: a seção começa em página nova
     var plat = H.plataforma && H.plataforma.versao ? ' · plataforma ' + H.plataforma.versao : '';
     return '<article class="folha paisagem" data-g="folha"' + (resumido ? ' data-resumo="1"' : '') + '>' +
-      '<div class="cab-f"><div><h1>Memorial de cálculo ' + (resumido ? 'resumido ' : '') + 'da rede de dutos de ar</h1><div>' +
-        esc(p.nome || 'Projeto sem nome') + (p.cliente ? ' · ' + esc(p.cliente) : '') + (p.local ? ' · ' + esc(p.local) : '') + '</div></div>' +
-        '<div>Revisão ' + esc(p.revisao || '—') + (p.data ? ' · ' + esc(p.data) : '') + '<br>Emitido em ' + hoje() + '<br>Dutos HVAC v' + esc(H.versao || '') + esc(plat) + '</div></div>' +
+      H.ui.c.cabFolha('Memorial de cálculo ' + (resumido ? 'resumido ' : '') + 'da rede de dutos de ar', [
+        { r: 'Projeto', v: esc(p.nome || 'Projeto sem nome') + (p.cliente ? ' · ' + esc(p.cliente) : '') + (p.local ? ' · ' + esc(p.local) : '') },
+        { r: 'Responsável técnico', v: esc(p.responsavel || '—') },
+        { r: 'Revisão', v: esc(p.revisao || '—') + (p.data ? ' · ' + esc(p.data) : '') },
+        { r: '', v: 'Emitido em ' + hoje() }, { r: '', v: 'Dutos de ar v' + esc(H.versao || '') + esc(plat) }]) +
       (resumido ? '<p class="nota" data-g="resumo-aviso">Método, premissas e contas: memorial completo da mesma revisão.</p>' : '') +
       (falta.length ? '<p class="alerta-f" data-g="incompleto"><b>MEMORIAL INCOMPLETO.</b> ' + esc(falta.join(' ')) + '</p>' : '') +
       h2('Identificação') +
@@ -7676,7 +8096,8 @@ window.HVAC = window.HVAC || {};
     if (ok && numero(d) && Math.abs(d) >= 0.005) { delta = (d > 0 ? '+' : '−') + f.num(Math.abs(d), 2) + ' Pa na pressão total'; }
     return {
       itens: [
-        { rotulo: 'Vazão do ventilador', valor: ok && numero(V.q) ? f.num(V.q * 3600, 1) + ' m³/h' : '—' },
+        // etapa 2 da auditoria de UX (DB1): no celular ficam a pressão total e a situação (3 itens não cabiam a 360 e 390 px)
+        { rotulo: 'Vazão do ventilador', valor: ok && numero(V.q) ? f.num(V.q * 3600, 1) + ' m³/h' : '—', sec: true },
         { rotulo: 'Pressão total', valor: ok && numero(V.pTotal) ? f.num(V.pTotal, 2) + ' Pa' : '—' },
         { rotulo: 'Bocas críticas (' + X.nomeLado(r, o[0], 1) + ' · ' + X.nomeLado(r, o[1], 1) + ')', valor: ok ? boca(li) + ' · ' + boca(lr) : '—', sec: true },
         { rotulo: 'Situação' + (r ? ' da rede ' + (r.id || '(sem ID)') : ''), valor: X.textoSituacaoAr(r) }
@@ -7737,7 +8158,7 @@ window.HVAC = window.HVAC || {};
           P.ar.redes.forEach(function (y) { if (chave(y.unidade) === ua) { y.unidade = o.id; } });
         }
       }
-      if (k === 'calorSensivelW' && v !== vAntes && o.origemArquivo !== '') { o.origemArquivo = ''; o.origemItem = ''; o.origemData = ''; }
+      if (k === 'calorSensivelW' && v !== vAntes && o.origemArquivo !== '') { o.origemArquivo = ''; o.origemItem = ''; o.origemData = ''; o.insuflamentoCTM3h = null; o.insuflamentoCTQuando = ''; }
     }
     // X2 da E4: a troca do papel da rede leva os lados junto (retorno ↔ aspiração, insuflamento ↔ descarga)
     if (ps[1] === 'ar' && ps[2] === 'redes' && ps.length === 5 && k === 'papel' && v !== vAntes) {
@@ -7794,6 +8215,33 @@ window.HVAC = window.HVAC || {};
     return novo;
   }
   // R3 (celular): ação disparada da linha "Mais ações" da tela do trecho (data-seguir): a tela segue o trecho, abre a cópia ou volta à lista
+  // DD3 (etapa 2 da auditoria de UX): menu "⋯" da linha da grade de trechos. Fica fixo na janela (a caixa da grade rola e cortaria
+  // o menu), abaixo do "⋯" ou, sem espaço até a barra de resumo, acima dele; fecha com clique fora, Esc ou troca de tela
+  function posicionarMenu() {
+    var m = document.getElementById('duto-menu'), b = document.getElementById('duto-mais-' + U.menuDuto);
+    if (!m || !b) { return; }
+    var r = b.getBoundingClientRect(), fx = document.getElementById('faixa'), rf = fx ? fx.getBoundingClientRect() : null;
+    var lim = rf && rf.height ? rf.top : window.innerHeight, alto = m.offsetHeight;
+    m.style.left = Math.max(4, r.right - m.offsetWidth) + 'px';
+    m.style.top = (r.bottom + 2 + alto <= lim - 4 ? r.bottom + 2 : Math.max(4, r.top - 2 - alto)) + 'px';
+  }
+  function fecharMenu(focar) {
+    var m = document.getElementById('duto-menu'), b = document.getElementById('duto-mais-' + U.menuDuto);
+    U.menuDuto = -1;
+    if (m) { m.parentNode.removeChild(m); }
+    if (b) { b.setAttribute('aria-expanded', 'false'); if (focar) { b.focus(); } }
+  }
+  document.addEventListener('click', function (ev) {
+    var t = ev.target;
+    if (!(U.menuDuto !== -1 && typeof U.menuDuto === 'number') || !t.closest || t.closest('[data-acao="duto-menu"]')) { return; }   // o próprio "⋯": a ação abre ou fecha
+    if (t.closest('#duto-menu')) { U.menuDuto = -1; return; }   // item do menu: a ação roda e a tela volta sem o menu
+    fecharMenu(false);
+  }, true);
+  document.addEventListener('keydown', function (ev) { if (ev.key === 'Escape' && U.menuDuto !== -1) { ev.preventDefault(); fecharMenu(true); } });
+  window.addEventListener('hashchange', function () { if (U.menuDuto !== -1) { fecharMenu(false); } });
+  window.addEventListener('scroll', function () { if (U.menuDuto !== -1) { posicionarMenu(); } }, true);
+  window.addEventListener('resize', function () { if (U.menuDuto !== -1) { posicionarMenu(); } });
+
   function seguir(el, hash) { if (el.getAttribute('data-seguir')) { location.hash = hash; } }
   function doTrecho(lista, k) { return lista.filter(function (y) { return chave(y.trecho) === k; }); }
   function plural(q, um, varios) { return q + ' ' + (q === 1 ? um : varios); }
@@ -7807,7 +8255,7 @@ window.HVAC = window.HVAC || {};
       return X.id(c);
     },
     'novo-projeto': function () {
-      if (!window.confirm('Substituir o projeto aberto por um projeto novo, vazio?')) { return; }
+      if (!window.confirm('Começar um projeto novo? ' + K.textoSaida())) { return; }
       var E = K.projeto();
       E.projeto = M.formato.novo().projeto; U.delta = 0; U.erros = {}; U.importacao = null;
       K.guardar();
@@ -7828,7 +8276,7 @@ window.HVAC = window.HVAC || {};
       var i = indice(el);
       return mudar(function (P) {
         var novo = JSON.parse(JSON.stringify(P.unidades[i]));
-        novo.id = proximoIdEm(P.unidades, novo.id); novo.origemArquivo = ''; novo.origemItem = ''; novo.origemData = '';
+        novo.id = proximoIdEm(P.unidades, novo.id); novo.origemArquivo = ''; novo.origemItem = ''; novo.origemData = ''; novo.insuflamentoCTM3h = null; novo.insuflamentoCTQuando = '';
         P.unidades.splice(i + 1, 0, novo);
         return X.id('projeto.unidades.' + (i + 1) + '.id');
       });
@@ -7849,6 +8297,8 @@ window.HVAC = window.HVAC || {};
     'vent-aplicar': function () { return X.importaVent.aplicar(); },
 
     // ---------------- redes de ar
+    // DD4 (etapa 5): ajuda de um campo dos Dados da rede, aberta ou fechada pelo toque no rótulo
+    'ajuda-campo': function (el) { var k = el.getAttribute('data-k'); U.ajudaAberta = U.ajudaAberta || {}; U.ajudaAberta[k] = !U.ajudaAberta[k]; return el.id; },
     'rede-sel': function (el) { U.rede = parseInt(el.getAttribute('data-valor'), 10) || 0; U.delta = 0; U.erros = {}; },
     'rede-nova': function () {
       return mudar(function (P) {
@@ -7903,6 +8353,14 @@ window.HVAC = window.HVAC || {};
       // celular: a tabela não aparece; abre a tela do trecho novo (Francisco, M2)
       if (K.celular()) { location.hash = '#/duto/' + (n - 1); }
       return foco;
+    },
+    // DD3: abre ou fecha o menu da linha; o foco vai ao primeiro item habilitado (a casca foca o id devolvido)
+    'duto-menu': function (el) {
+      var i = indice(el);
+      U.menuDuto = U.menuDuto === i ? -1 : i;
+      if (U.menuDuto !== i) { return 'duto-mais-' + i; }
+      if (i === -2) { return 'rede-menu-dup'; }   // DD6 (etapa 5 da auditoria de UX): menu ⋯ da rede, o mesmo da linha
+      return i > 0 ? 'duto-menu-sobe' : (i < ((redeAtual() || { e: { trechos: [] } }).e.trechos.length - 1) ? 'duto-menu-desce' : 'duto-menu-dup');
     },
     'duto-dup': function (el) {
       var x = redeAtual(), i = indice(el);
@@ -7993,12 +8451,13 @@ window.HVAC = window.HVAC || {};
   // Os parâmetros de teste ?digitar=<id do campo>:<valor> e ?despejar=1, usados pelo testes\conferir.ps1, são da casca (plataforma v0.3.0).
   H.app = {
     id: 'dutos',
-    nome: 'Dutos HVAC',
-    rotuloVersao: 'dutos de ar · v' + H.versao,
+    nome: 'Dutos de ar',   // G15 da E4 do Hub HVAC: o nome da lista do hub
+    rotuloVersao: 'v' + H.versao,
     chave: 'hvac.dutos.v1',   // DU4: o projeto guardado no navegador não se mistura com o dos outros apps (a mesma chave do app só de dutos do redes)
     paletaDica: 'Digite um comando ou o ID de um trecho de ar',
     // rede e duto: rede de ar e trecho de ar escolhidos; singAberta: conexão do duto aberta no celular (índice na lista da rede; -1 = nenhuma)
-    estado: { aberto: { ident: true, arPrem: true, arMet: true }, rede: 0, duto: 0, singAberta: -1 },
+    // menuDuto: linha da grade de trechos com o menu "⋯" aberto (-1 = nenhum; DD3 da etapa 2 da auditoria de UX)
+    estado: { aberto: { ident: true, arPrem: true, arMet: true }, rede: 0, duto: 0, singAberta: -1, menuDuto: -1 },
     rotas: {
       inicio: { tela: T.inicio },
       projeto: { tela: T.projeto, faixa: true },
@@ -8011,11 +8470,11 @@ window.HVAC = window.HVAC || {};
     },
     // cinco passos: os subtítulos são curtos, para caberem a 1 366 px (o app.css corta o que passar)
     trilha: [
-      { r: 'projeto', t: 'Projeto', s: function (E, R) { var met = R.dutos.metodo; return met.modo === 'velocidade' ? 'velocidade do 1º trecho' : f.campo(met.paM, 2) + ' Pa/m'; } },
+      { r: 'projeto', t: 'Projeto', s: function (E, R) { var met = R.dutos.metodo; return met.modo === 'velocidade' ? 'velocidade do 1º trecho' : 'perda ' + f.campo(met.paM, 2) + ' Pa/m'; } },
       { r: 'unidades', t: 'Unidades', s: function (E) { var q = (E.projeto.unidades || []).length; return q ? X.plural(q, 'unidade', 'unidades') : 'nenhuma'; } },
       { r: 'dutos', t: 'Dutos de ar', s: function (E, R) { var c = R.dutos.contagem; return X.plural(c.trechos, 'trecho', 'trechos') + (c.dados ? ' · ' + c.dados + ' com erro' : ''); },
         pend: function (E, R) { return R.dutos.contagem.dados > 0 || R.dutos.contagem.trechos === 0; } },
-      { r: 'resultados', t: 'Resultados', s: function (E, R) { var x = X.redeAr(E, R); return x && X.validoAr(x.r) && numero(x.r.ventilador.pTotal) ? f.num(x.r.ventilador.pTotal, 0) + ' Pa' : '—'; } },
+      { r: 'resultados', t: 'Resultados', s: function (E, R) { var x = X.redeAr(E, R); return x && X.validoAr(x.r) && numero(x.r.ventilador.pTotal) ? 'ventilador ' + f.num(x.r.ventilador.pTotal, 0) + ' Pa' : '—'; } },
       { r: 'memorial', t: 'Memorial', s: function (E, R) { var q = X.faltaPreencher(E, R).length; return q ? X.plural(q, 'item a preencher', 'itens a preencher') : 'pronto para emitir'; } }
     ],
     // plataforma 0.7.0: o que falta preencher abre a janela da casca ao gerar o PDF (memorial.js)
@@ -8031,6 +8490,16 @@ window.HVAC = window.HVAC || {};
       // bloco "resultados": vai no arquivo salvo para quem o lê fora do app; ao abrir é ignorado (o app recalcula)
       aoSalvar: function (E, R) { return { resultados: M.formato.resultados(E, R.dutos) }; }
     },
+    // plataforma 0.11.0 (E2 do Hub HVAC): resumo na barra do hub, a maior pressão de ventilador entre as redes válidas
+    publicar: { resumo: function (E, R) {
+      var ps = R.dutos.redes.filter(function (r) { return X.validoAr(r) && numero(r.ventilador.pTotal); }).map(function (r) { return r.ventilador.pTotal; });
+      return { valor: ps.length ? f.num(Math.max.apply(null, ps), 0) + ' Pa' : '—', texto: X.plural(R.dutos.contagem.redes, 'rede', 'redes') };
+    } },
+    // R2 e R5 da PROPOSTA_E2: a Carga térmica (calor sensível e, só para conferência, o insuflamento, N2) e as vazões da Ventilação
+    recebe: [
+      { de: 'carga-termica', origem: 'da Carga térmica', aplicar: function (E, arquivo) { return X.importaCT.receber(E, arquivo); } },
+      { de: 'ventilacao', origem: 'da Ventilação', aplicar: function (E, arquivo) { return X.importaVent.receber(E, arquivo); } }
+    ],
     calcular: calcular,
     medida: medida,
     faixa: faixa,
@@ -8039,6 +8508,7 @@ window.HVAC = window.HVAC || {};
     ajustar: ajustar,
     aoAlterar: aoAlterar,
     acoes: ACOES,
+    depoisDeDesenhar: function () { posicionarMenu(); },
     parametros: {
       rede: function (valor, U) { U.rede = parseInt(valor, 10) || 0; },                                       // ?rede=<N>: rede de ar escolhida (a partir de 0)
       'importar-ct': function (valor) { X.importaCT.parametro(valor); },                                      // ?importar-ct=<base64>: janela da importação da carga térmica (teste)
@@ -8064,7 +8534,7 @@ window.HVAC = window.HVAC || {};
     ajuda: [
       { titulo: 'Para que serve', html: 'Readequar as linhas de dutos quando o layout muda e o equipamento fica. Lance as bocas com a vazão de cada recinto; o app sugere a dimensão de cada trecho pelo método da perda de carga constante, ' +
         'verifica a velocidade, o ruído e a perda por metro, e compara a rede nova com a vazão nominal e a pressão estática disponível do equipamento.' },
-      { titulo: 'Unidades', html: 'Cadastro dos equipamentos (fancoil, built-in, self). O calor sensível é o total que as bocas da rede de ar dividem; pode ser importado do arquivo da carga térmica.' },
+      { titulo: 'Unidades', html: 'Cadastro dos equipamentos (fancoil, built-in, self-contained). O calor sensível é o total que as bocas da rede de ar dividem; pode ser importado do arquivo da carga térmica.' },
       { titulo: 'Equipamento existente', html: 'Na rede de ar, informe a vazão nominal e a pressão estática externa disponível do catálogo. A vazão do ventilador (dutos mais vazamento) é comparada com a nominal, com a tolerância dos Critérios dos dutos; ' +
         'a pressão disponível, com a pressão estática da rede (com a velocidade na descarga) ou, sem ela, com a total.' },
       { titulo: 'Como a rede de ar é montada', html: 'Uma rede por ventilador. Cada linha é um trecho de duto com um ID; o "montante" diz de qual trecho ele sai. O trecho com o montante vazio sai do ventilador e pede o lado: ' +
